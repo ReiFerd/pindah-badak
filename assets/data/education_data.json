@@ -1,0 +1,27 @@
+[
+  {
+    "id": 1,
+    "topic": "Status Konservasi Badak Jawa",
+    "text": "Badak jawa (Rhinoceros sondaicus) berstatus Kritis (Critically Endangered). Satu-satunya populasi liar yang tersisa hanya hidup di Semenanjung Ujung Kulon."
+  },
+  {
+    "id": 2,
+    "topic": "Keterbatasan Daya Dukung TNUK",
+    "text": "Taman Nasional Ujung Kulon (TNUK) memiliki keterbatasan daya dukung pakan dan ruang gerak akibat dominasi tumbuhan langkap (Arenga obtusifolia) yang menekan tumbuhan pakan badak."
+  },
+  {
+    "id": 3,
+    "topic": "Risiko Bencana Katastropik",
+    "text": "Konsentrasi seluruh populasi di satu lokasi tunggal sangat rentan terhadap kepunahan massal akibat tsunami letusan Gunung Anak Krakatau atau wabah penyakit menular."
+  },
+  {
+    "id": 4,
+    "topic": "Urgensi Second Habitat (TNAP)",
+    "text": "Wacana pemindahan ke habitat kedua (seperti studi kelayakan di TN Alas Purwo / TNAP) bertujuan memecah risiko kepunahan populasi tunggal melalui translokasi terkontrol."
+  },
+  {
+    "id": 5,
+    "topic": "Tantangan Translokasi Badak",
+    "text": "Translokasi mamalia besar bercula membutuhkan presisi medis, pemantauan genetik, mitigasi stres logistik, serta kesiapan habitat baru agar badak mampu beradaptasi."
+  }
+]
