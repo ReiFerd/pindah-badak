@@ -149,6 +149,94 @@ QUIZ_BANK: list[QuizQuestion] = [
         },
         answer="B",
     ),
+    QuizQuestion(
+        rhino_id="sumatera",
+        question="Spesies badak mana yang sudah ada paling lama?",
+        options={
+            "A": "Badak putih",
+            "B": "Badak hitam",
+            "C": "Badak India",
+            "D": "Badak Sumatera",
+        },
+        answer="D",
+    ),
+    QuizQuestion(
+        rhino_id="hitam",
+        question="Apa nama ilmiah badak hitam?",
+        options={
+            "A": "Rhinoes Blackus",
+            "B": "Thing with horns",
+            "C": "Diceriuss Nubalus",
+            "D": "Diceros bicornis",
+        },
+        answer="D",
+    ),
+    QuizQuestion(
+        rhino_id="hitam",
+        question="Badak Hitam merupakan salah satu spesies yang terancam punah. Badak ini berasal dari kawasan...",
+        options={
+            "A": "Afrika Utara",
+            "B": "Asia",
+            "C": "Afrika Selatan dan Afrika Timur",
+            "D": "Australia",
+        },
+        answer="C",
+    ),
+    QuizQuestion(
+        rhino_id="jawa",
+        question="Hewan endemik Indonesia yang terkenal dengan culanya adalah...",
+        options={
+            "A": "Badak Sumatera",
+            "B": "Badak Putih",
+            "C": "Badak Nil",
+            "D": "Badak Jawa (Rhinoceros sondaicus)",
+        },
+        answer="D",
+    ),
+    QuizQuestion(
+        rhino_id="india",
+        question="Dibandingkan dengan penglihatannya, badak lebih mengandalkan indra ... untuk mengenali lingkungan di sekitarnya.",
+        options={
+            "A": "Perasa dan pengecap",
+            "B": "Penglihatan dan peraba",
+            "C": "Penciuman dan pendengaran",
+            "D": "Peraba dan pengecap",
+        },
+        answer="C",
+    ),
+    QuizQuestion(
+        rhino_id="sumatera",
+        question="Salah satu ancaman terbesar yang menyebabkan populasi badak di alam liar terus menurun adalah...",
+        options={
+            "A": "Perubahan warna kulit",
+            "B": "Perburuan liar dan hilangnya habitat",
+            "C": "Persaingan dengan hewan herbivora",
+            "D": "Perubahan pola tidur",
+        },
+        answer="B",
+    ),
+    QuizQuestion(
+        rhino_id="putih",
+        question="Apa makanan Badak Putih Utara?",
+        options={
+            "A": "Buah-buahan",
+            "B": "Daging",
+            "C": "Rumput panjang",
+            "D": "Cokelat",
+        },
+        answer="C",
+    ),
+    QuizQuestion(
+        rhino_id="hitam",
+        question="Selain menjadi ciri fisik, cula pada badak juga digunakan untuk membantu...",
+        options={
+            "A": "Mengatur suhu tubuh",
+            "B": "Mempertahankan diri dan menghadapi persaingan",
+            "C": "Mencerna makanan",
+            "D": "Mendengar suara dari kejauhan",
+        },
+        answer="B",
+    ),
 ]
 
 
