@@ -1,3 +1,4 @@
+
 #<summary> Layar gameplay utama Pindah Badak: Scene Graph crane, kuis pilihan ganda, kamera, dan skor
 from pathlib import Path
 import pygame
@@ -14,8 +15,8 @@ SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 #<summary> Konstanta warna, ukuran badak, dan parameter gameplay
 SKY_BLUE = (135, 206, 235)
 RHINO_TARGET_WIDTH = 180
-MIN_OVERLAP_RATIO = 0.30     # Rasio minimum pendaratan di landasan tanah (badak pertama)
-MAX_OVERHANG_RATIO = 0.49    # Batas maksimal meleset (> 49% lebar badak bawah = Game Over)
+MIN_OVERLAP_RATIO = 0.30
+MAX_OVERHANG_RATIO = 0.49
 CAMERA_TRIGGER_STACK = 4
 
 
@@ -54,9 +55,16 @@ class GameScene:
 
         # Pengelola kuis dan status feedback jawaban
         self.quiz_manager = QuizManager()
+
+        # Pengaturan timer dan batas kegagalan kuis
+        self.quiz_time_limit = 10.0
+        self.quiz_timer = self.quiz_time_limit
+        self.failed_answers = 0
+        self.max_failed_answers = 3
+
         self.current_question: QuizQuestion = self.quiz_manager.next_question()
         self.selected_option: str | None = None
-        self.quiz_feedback_state: str | None = None  # "CORRECT" atau "WRONG"
+        self.quiz_feedback_state: str | None = None
         self.quiz_feedback_timer = 0.0
 
         # Timer jeda singkat setelah blok mendarat & teks feedback skor melayang
@@ -85,10 +93,10 @@ class GameScene:
         row2_y = row1_y + opt_h + gap_y
 
         self.option_rects: dict[str, pygame.Rect] = {
-            "A": pygame.Rect(start_x, row1_y, opt_w, opt_h),                  # Kiri atas
-            "B": pygame.Rect(start_x + opt_w + gap_x, row1_y, opt_w, opt_h),  # Kanan atas
-            "C": pygame.Rect(start_x, row2_y, opt_w, opt_h),                  # Di bawah A
-            "D": pygame.Rect(start_x + opt_w + gap_x, row2_y, opt_w, opt_h),  # Di bawah B
+            "A": pygame.Rect(start_x, row1_y, opt_w, opt_h),
+            "B": pygame.Rect(start_x + opt_w + gap_x, row1_y, opt_w, opt_h),
+            "C": pygame.Rect(start_x, row2_y, opt_w, opt_h),
+            "D": pygame.Rect(start_x + opt_w + gap_x, row2_y, opt_w, opt_h),
         }
 
         # Kotak pratinjau badak yang ditanyakan di pojok kanan bawah layar
@@ -143,6 +151,12 @@ class GameScene:
             self.falling_block = None
 
         self.quiz_manager = QuizManager()
+
+        # Kembalikan waktu dan jumlah kegagalan ke kondisi awal
+        self.quiz_time_limit = 10.0
+        self.quiz_timer = self.quiz_time_limit
+        self.failed_answers = 0
+
         self._prepare_next_quiz(state)
         self.feedback_banner_text = ""
         self.feedback_banner_timer = 0.0
@@ -153,6 +167,9 @@ class GameScene:
         self.selected_option = None
         self.quiz_feedback_state = None
         self.quiz_feedback_timer = 0.0
+
+        # Setiap soal baru mendapatkan batas waktu yang berlaku saat ini
+        self.quiz_timer = self.quiz_time_limit
         state.phase = "QUIZ"
 
     #<summary> Memasang objek badak sesuai hasil kuis ke capit crane dan masuk ke fase SWING
@@ -205,6 +222,9 @@ class GameScene:
                 self.quiz_feedback_timer = 0.55
             else:
                 self.quiz_feedback_state = "WRONG"
+
+                # Jawaban salah dihitung sebagai satu kegagalan
+                self.failed_answers += 1
                 self.quiz_feedback_timer = 0.70
 
     #<summary> Menangani pelepasan objek badak dari crane dengan SPACE atau klik kiri
@@ -246,16 +266,37 @@ class GameScene:
         if self.feedback_banner_timer > 0.0:
             self.feedback_banner_timer = max(0.0, self.feedback_banner_timer - dt)
 
-        # Timer transisi setelah memilih jawaban kuis
-        if state.phase == "QUIZ" and self.quiz_feedback_state is not None:
-            self.quiz_feedback_timer -= dt
-            if self.quiz_feedback_timer <= 0.0:
-                if self.quiz_feedback_state == "CORRECT":
-                    # Jawaban benar -> hadirkan badak sesuai kuis pada crane
-                    self._spawn_rhino_on_crane(self.current_question.rhino_id, state)
-                else:
-                    # Jawaban salah -> beri soal kuis baru
-                    self._prepare_next_quiz(state)
+        # Timer hanya berjalan ketika pemain sedang menjawab dan belum memilih opsi
+        if state.phase == "QUIZ":
+            if self.quiz_feedback_state is not None:
+                # Tampilkan feedback benar/salah sebentar sebelum berpindah fase
+                self.quiz_feedback_timer -= dt
+
+                if self.quiz_feedback_timer <= 0.0:
+                    if self.quiz_feedback_state == "CORRECT":
+                        # Jawaban benar -> hadirkan badak sesuai kuis pada crane
+                        self._spawn_rhino_on_crane(self.current_question.rhino_id, state)
+
+                    elif self.failed_answers >= self.max_failed_answers:
+                        # Kegagalan ketiga -> akhiri permainan setelah feedback salah terlihat
+                        state.trigger_game_over()
+
+                    else:
+                        # Jawaban salah -> lanjut ke soal baru dengan batas waktu yang sama
+                        self._prepare_next_quiz(state)
+
+            else:
+                # Hitung mundur waktu ketika soal sedang aktif
+                self.quiz_timer = max(0.0, self.quiz_timer - dt)
+
+                if self.quiz_timer <= 0.0:
+                    # Waktu habis tanpa jawaban dihitung sebagai satu kegagalan
+                    self.failed_answers += 1
+
+                    if self.failed_answers >= self.max_failed_answers:
+                        state.trigger_game_over()
+                    else:
+                        self._prepare_next_quiz(state)
 
         # Cek pendaratan blok badak yang sedang jatuh
         elif state.phase == "FALL" and self.falling_block is not None:
@@ -264,6 +305,7 @@ class GameScene:
         # Jeda singkat agar pemain melihat blok mendarat dan kamera naik sebelum kuis berikutnya muncul
         elif state.phase == "SETTLE":
             self.settle_timer -= dt
+
             if self.settle_timer <= 0.0:
                 self._prepare_next_quiz(state)
 
@@ -321,6 +363,7 @@ class GameScene:
 
                 # Hitung skor (+150 jika sangat presisi, +100 untuk pendaratan normal)
                 offset_x = abs(block.get_world_position().x - target_center_x)
+
                 if self.tower.count > 1 and offset_x <= 16.0:
                     points = 150
                     self.feedback_banner_text = "SEMPURNA! +150"
@@ -331,6 +374,9 @@ class GameScene:
                 state.add_score(points)
                 self.feedback_banner_timer = 1.0
 
+                # Setiap badak berhasil ditumpuk menambah waktu soal berikutnya 6 detik
+                self.quiz_time_limit += 6.0
+
                 # Logika Kamera: mulai naik setelah 4 badak pertama tertumpuk,
                 # dan naik sebesar tinggi objek badak setiap selesai menjatuhkan 1 blok
                 if self.tower.count >= CAMERA_TRIGGER_STACK:
@@ -338,6 +384,7 @@ class GameScene:
 
                 state.phase = "SETTLE"
                 self.settle_timer = 0.50
+
             else:
                 # Meleset > 49% -> jatuh berputar ke sisi yang meleset lalu memicu Game Over
                 block.has_missed = True
@@ -438,10 +485,29 @@ class GameScene:
         header_txt = self.font_quiz_title.render(f"KUIS: {rhino_name.upper()}", True, (255, 255, 255))
         screen.blit(header_txt, header_txt.get_rect(center=header_rect.center))
 
+        # Tampilkan sisa waktu dan jumlah kegagalan di samping judul kuis
+        remaining_seconds = max(0, int(self.quiz_timer + 0.999))
+        timer_rect = pygame.Rect(self.quiz_card_rect.right - 232, header_rect.y, 102, 32)
+        failure_rect = pygame.Rect(timer_rect.right + 8, header_rect.y, 106, 32)
+        timer_color = (190, 65, 65) if self.quiz_timer <= 3.0 else (36, 92, 152)
+
+        pygame.draw.rect(screen, timer_color, timer_rect, border_radius=12)
+        timer_txt = self.font_badge.render(f"{remaining_seconds} DETIK", True, (255, 255, 255))
+        screen.blit(timer_txt, timer_txt.get_rect(center=timer_rect.center))
+
+        pygame.draw.rect(screen, (36, 92, 152), failure_rect, border_radius=12)
+        failure_txt = self.font_badge.render(
+            f"GAGAL {self.failed_answers}/{self.max_failed_answers}",
+            True,
+            (255, 255, 255),
+        )
+        screen.blit(failure_txt, failure_txt.get_rect(center=failure_rect.center))
+
         # Bungkus teks pertanyaan agar tidak keluar dari batas card
         lines = self._wrap_text(self.font_quiz_body, q.question, self.quiz_card_rect.width - 44)
         total_h = len(lines) * 30
         start_y = self.quiz_card_rect.centery - total_h // 2 + 6
+
         for i, line in enumerate(lines):
             line_surf = self.font_quiz_body.render(line, True, (28, 42, 62))
             screen.blit(line_surf, line_surf.get_rect(centerx=self.quiz_card_rect.centerx, y=start_y + i * 30))
@@ -475,6 +541,7 @@ class GameScene:
             opt_lines = self._wrap_text(self.font_option, q.options[key], rect.width - 60)
             opt_total_h = len(opt_lines) * 22
             opt_start_y = rect.centery - opt_total_h // 2
+
             for i, line in enumerate(opt_lines):
                 opt_surf = self.font_option.render(line, True, (25, 38, 55))
                 screen.blit(opt_surf, (badge_rect.right + 10, opt_start_y + i * 22))
