@@ -42,6 +42,25 @@ class BlockNode(SceneNode):
         self.surface = surface
         self.width, self.height = surface.get_size()
 
+        # Lapisan visual tambahan untuk memberi kesan ketebalan pada balok.
+        # Ukuran surface fisik dan properti collision tetap sama.
+        self._backing_surface = pygame.Surface(
+            (self.width, self.height), pygame.SRCALPHA
+        )
+        self._backing_surface.fill((62, 81, 98, 255))
+        pygame.draw.rect(
+            self._backing_surface,
+            (43, 59, 74, 255),
+            self._backing_surface.get_rect(),
+            3,
+            border_radius=5,
+        )
+
+        self._shadow_surface = pygame.Surface(
+            (self.width, self.height), pygame.SRCALPHA
+        )
+        self._shadow_surface.fill((24, 39, 54, 75))
+
         self.velocity_y = 0.0
         self.angular_velocity = 0.0
         self.is_falling = False
@@ -74,23 +93,61 @@ class BlockNode(SceneNode):
                 self.local_angle += self.angular_velocity * dt
         super().update(dt)
 
-    #<summary> Menggambar sprite badak di layar berdasarkan world transform dan offset kamera
+    #<summary> Menggambar sprite badak dengan bayangan dan lapisan sisi agar balok terlihat lebih berdimensi
     def draw(self, screen: pygame.Surface, camera: CameraNode):
         world_pos, world_angle = self.get_world_transform()
         screen_pos = camera.world_to_screen(world_pos)
 
-        # Saat sedang dibawa crane, jaga badak tetap tegak (sedikit miring halus agar realistis)
+        # Putar seluruh lapisan dengan sudut yang sama agar dekorasi tetap mengikuti objek.
         if abs(world_angle) > 0.5:
             img = pygame.transform.rotozoom(self.surface, -world_angle, 1.0)
+            backing = pygame.transform.rotozoom(
+                self._backing_surface, -world_angle, 1.0
+            )
+            shadow = pygame.transform.rotozoom(
+                self._shadow_surface, -world_angle, 1.0
+            )
         else:
             img = self.surface
+            backing = self._backing_surface
+            shadow = self._shadow_surface
 
-        rect = img.get_rect(center=(int(screen_pos.x), int(screen_pos.y)))
+        rect = img.get_rect(
+            center=(int(screen_pos.x), int(screen_pos.y))
+        )
+
+        # Bayangan halus dan sisi belakang digeser sedikit ke kanan-bawah.
+        shadow_rect = shadow.get_rect(
+            center=(rect.centerx + 7, rect.centery + 8)
+        )
+        backing_rect = backing.get_rect(
+            center=(rect.centerx + 4, rect.centery + 5)
+        )
+        screen.blit(shadow, shadow_rect)
+        screen.blit(backing, backing_rect)
+
+        # Sprite utama tetap menggunakan ukuran asli sehingga batas fisika tidak berubah.
         screen.blit(img, rect)
 
-        # Garis tepi tipis agar batas tiap balok badak jelas saat bertumpuk
-        if abs(world_angle) <= 0.5:
-            pygame.draw.rect(screen, (60, 85, 110), rect, 2)
+        # Bingkai luar dan highlight tipis memperjelas sisi depan balok.
+        pygame.draw.rect(
+            screen, (48, 68, 86), rect, 2
+        )
+        if rect.width > 8 and rect.height > 8:
+            pygame.draw.line(
+                screen,
+                (255, 255, 255),
+                (rect.left + 4, rect.top + 3),
+                (rect.right - 4, rect.top + 3),
+                2,
+            )
+            pygame.draw.line(
+                screen,
+                (112, 128, 143),
+                (rect.left + 3, rect.bottom - 3),
+                (rect.right - 3, rect.bottom - 3),
+                1,
+            )
 
         super().draw(screen, camera)
 
@@ -201,8 +258,8 @@ class ClawNode(SceneNode):
 class CraneNode(SceneNode):
     #<summary> Inisialisasi titik pivot crane di atas layar, panjang tali, dan parameter ayunan
     def __init__(self, screen_width: int = 720, cable_length: float = 240.0):
-        # Pivot berada di atas tepi layar agar ayunan busur terasa lebar dan proporsional
-        super().__init__(screen_width / 2.0, -165.0, 0.0)
+        # Pivot tetap berada di atas layar, tetapi sedikit lebih rendah agar objek yang dibawa tidak bertumpang tindih dengan HUD.
+        super().__init__(screen_width / 2.0, -115.0, 0.0)
         self.time = 0.0
         self.swing_speed = 1.9
         self.max_angle = 36.0

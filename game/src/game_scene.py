@@ -20,7 +20,7 @@ MIN_OVERLAP_RATIO = 0.30
 MAX_OVERHANG_RATIO = 0.49
 CAMERA_TRIGGER_STACK = 4
 INITIAL_QUIZ_TIME = 10.0
-QUIZ_TIME_BONUS = 6.0
+QUIZ_TIME_BONUS = 5.0
 MAX_FAILED_ANSWERS = 3
 TIME_ATTACK_DURATION = 180.0  # 3 menit
 
@@ -38,6 +38,7 @@ class GameScene:
         self.font_quiz_body = pygame.font.Font(None, 27)
         self.font_option = pygame.font.Font(None, 24)
         self.font_badge = pygame.font.Font(None, 22)
+        self.font_hud_small = pygame.font.Font(None, 18)
         self.font_title = pygame.font.Font(None, 54)
 
         # Cache gambar badak
@@ -481,9 +482,11 @@ class GameScene:
                 state.add_score(points)
                 self.feedback_banner_timer = 1.0
 
-                # Bonus waktu hanya diberikan di Challenge Mode.
+                # Bonus waktu Challenge ditambahkan ke sisa waktu saat
+                # pemain menjawab benar, bukan ke batas waktu awal soal.
+                # Timer berhenti selama fase crane dan penyusunan badak.
                 if self.game_mode == "CHALLENGE":
-                    self.quiz_time_limit += QUIZ_TIME_BONUS
+                    self.quiz_time_limit = self.quiz_timer + QUIZ_TIME_BONUS
 
                 # Pergerakan kamera
                 if self.tower.count >= CAMERA_TRIGGER_STACK:
@@ -537,14 +540,14 @@ class GameScene:
         if state.phase == "GAME_OVER":
             self._draw_gameover_overlay(screen, state, mouse_pos)
 
-    #<summary> Menggambar HUD skor, high score, dan timer mode
+    #<summary> Menggambar HUD skor di kanan atas dan timer Time Attack di kiri atas
     def _draw_hud(
         self,
         screen: pygame.Surface,
         state: GameState,
         mouse_pos: tuple[int, int]
     ):
-        # Tombol Menu
+        # Tombol Menu tetap berada di kiri atas.
         menu_hovered = self.btn_menu_hud.collidepoint(mouse_pos)
         btn_color = (
             (42, 92, 148) if menu_hovered else (30, 72, 120)
@@ -565,9 +568,10 @@ class GameScene:
             menu_txt, menu_txt.get_rect(center=self.btn_menu_hud.center)
         )
 
-        # Panel skor
+        # Panel skor tetap di kanan atas dengan padding yang lebih lega.
+        # Panel dibuat lebih pendek agar tidak memasuki area ayunan crane.
         score_panel = pygame.Rect(
-            self.width - 235, 12, 220, 62
+            self.width - 236, 5, 220, 60
         )
 
         pygame.draw.rect(
@@ -581,29 +585,53 @@ class GameScene:
         score_surf = self.font_hud.render(
             f"SKOR: {state.score}", True, (255, 238, 70)
         )
-
-        best_surf = self.font_badge.render(
-            f"TERBAIK: {state.high_score}   |   BADAK: {state.stacked_count}",
-            True,
-            (225, 240, 255),
-        )
-
         screen.blit(
-            score_surf, (score_panel.x + 12, score_panel.y + 8)
-        )
-        screen.blit(
-            best_surf, (score_panel.x + 12, score_panel.y + 37)
+            score_surf,
+            (score_panel.x + 12, score_panel.y + 4)
         )
 
+        # Rekor dan jumlah badak dibuat dua kolom agar tidak saling berhimpitan.
+        stats_font = self.font_hud_small
+        best_surf = stats_font.render(
+            f"REKOR: {state.high_score}", True, (225, 240, 255)
+        )
+        rhino_surf = stats_font.render(
+            f"BADAK: {state.stacked_count}", True, (225, 240, 255)
+        )
+
+        available_width = score_panel.width - 24
+        while (
+            best_surf.get_width() + rhino_surf.get_width() + 12 > available_width
+            and stats_font.get_height() > 14
+        ):
+            stats_font = pygame.font.Font(
+                None, max(14, stats_font.get_height() - 1)
+            )
+            best_surf = stats_font.render(
+                f"REKOR: {state.high_score}", True, (225, 240, 255)
+            )
+            rhino_surf = stats_font.render(
+                f"BADAK: {state.stacked_count}", True, (225, 240, 255)
+            )
+
+        stats_y = score_panel.y + 37
+        screen.blit(
+            best_surf,
+            (score_panel.x + 12, stats_y)
+        )
+        screen.blit(
+            rhino_surf,
+            (score_panel.right - 12 - rhino_surf.get_width(), stats_y)
+        )
+
+        # Timer Time Attack ditempatkan di baris atas, di antara tombol Menu
+        # dan panel skor, sehingga tidak menutupi objek badak yang diayun.
         if self.game_mode == "TIME_ATTACK":
             self._draw_time_attack_timer(screen)
 
-    #<summary> Menggambar timer keseluruhan Time Attack
+    #<summary> Menggambar timer keseluruhan Time Attack di area atas tengah-kiri
     def _draw_time_attack_timer(self, screen: pygame.Surface):
-        timer_rect = pygame.Rect(
-            self.width // 2 - 115, 12, 230, 62
-        )
-
+        timer_rect = pygame.Rect(132, 5, 172, 60)
         timer_color = (
             (190, 65, 65)
             if self.time_attack_remaining <= 30.0
@@ -623,10 +651,10 @@ class GameScene:
         )
         minutes, seconds = divmod(remaining, 60)
 
-        label = self.font_badge.render(
+        label = self.font_hud_small.render(
             "TIME ATTACK", True, (225, 240, 255)
         )
-        time_text = self.font_hud_big.render(
+        time_text = self.font_hud.render(
             f"{minutes:02d}:{seconds:02d}",
             True,
             (255, 238, 70),
@@ -635,13 +663,13 @@ class GameScene:
         screen.blit(
             label,
             label.get_rect(
-                center=(timer_rect.centerx, timer_rect.y + 17)
+                center=(timer_rect.centerx, timer_rect.y + 15)
             )
         )
         screen.blit(
             time_text,
             time_text.get_rect(
-                center=(timer_rect.centerx, timer_rect.y + 44)
+                center=(timer_rect.centerx, timer_rect.y + 42)
             )
         )
 
@@ -704,24 +732,49 @@ class GameScene:
             self.quiz_card_rect, 4, border_radius=16
         )
 
-        header_rect = pygame.Rect(
-            self.quiz_card_rect.x + 16,
-            self.quiz_card_rect.y - 16,
-            240,
+        header_x = self.quiz_card_rect.x + 16
+        header_y = self.quiz_card_rect.y - 16
+
+        # Timer dan indikator kegagalan memiliki posisi tetap di sisi kanan.
+        timer_rect = pygame.Rect(
+            self.quiz_card_rect.right - 232,
+            header_y,
+            102,
             32,
+        )
+
+        # Lebar header mengikuti panjang nama badak, tetapi tidak boleh
+        # memasuki area timer dan indikator kegagalan.
+        header_label = f"KUIS: {rhino_name.upper()}"
+        header_font = self.font_quiz_title
+        header_txt = header_font.render(
+            header_label, True, (255, 255, 255)
+        )
+        max_header_width = timer_rect.x - header_x - 12
+        available_text_width = max_header_width - 24
+
+        if header_txt.get_width() > available_text_width:
+            adjusted_size = max(
+                18,
+                int(header_font.get_height() * available_text_width / header_txt.get_width()),
+            )
+            header_font = pygame.font.Font(None, adjusted_size)
+            header_txt = header_font.render(
+                header_label, True, (255, 255, 255)
+            )
+
+        header_width = min(
+            max_header_width,
+            max(180, header_txt.get_width() + 24),
+        )
+        header_rect = pygame.Rect(
+            header_x, header_y, header_width, 32
         )
 
         pygame.draw.rect(
             screen, (36, 92, 152),
             header_rect, border_radius=12
         )
-
-        header_txt = self.font_quiz_title.render(
-            f"KUIS: {rhino_name.upper()}",
-            True,
-            (255, 255, 255),
-        )
-
         screen.blit(
             header_txt,
             header_txt.get_rect(center=header_rect.center)
@@ -729,12 +782,6 @@ class GameScene:
 
         # Challenge menampilkan timer pertanyaan.
         # Time Attack menggunakan label bebas waktu.
-        timer_rect = pygame.Rect(
-            self.quiz_card_rect.right - 232,
-            header_rect.y,
-            102,
-            32,
-        )
 
         failure_rect = pygame.Rect(
             timer_rect.right + 8,
@@ -764,9 +811,19 @@ class GameScene:
             screen, timer_color, timer_rect, border_radius=12
         )
 
-        timer_txt = self.font_badge.render(
+        timer_font = self.font_badge
+        timer_txt = timer_font.render(
             timer_label, True, (255, 255, 255)
         )
+        if timer_txt.get_width() > timer_rect.width - 10:
+            adjusted_size = max(
+                15,
+                int(timer_font.get_height() * (timer_rect.width - 10) / timer_txt.get_width()),
+            )
+            timer_font = pygame.font.Font(None, adjusted_size)
+            timer_txt = timer_font.render(
+                timer_label, True, (255, 255, 255)
+            )
 
         screen.blit(
             timer_txt, timer_txt.get_rect(center=timer_rect.center)
