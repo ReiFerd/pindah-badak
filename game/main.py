@@ -1,3 +1,4 @@
+
 #<summary> Import asyncio (untuk Pygbag), pygame, GameState, MenuScene, dan GameScene
 import asyncio
 import pygame
@@ -37,9 +38,13 @@ async def main():
 
             if state.current_screen == "MENU":
                 clicked = menu_scene.handle_event(event)
-                if clicked == "MULAI":
+
+                # Pilihan mode dari halaman pemilihan mode akan memulai gameplay.
+                if clicked in ("CHALLENGE", "TIME_ATTACK"):
                     state.start_game()
                     game_scene.reset(state)
+                    game_scene.game_mode = clicked
+
                 elif clicked == "KELUAR":
                     running = False
 
