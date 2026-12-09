@@ -1,3 +1,4 @@
+
 #<summary> Modul base class SceneNode untuk sistem transformasi hirarki (Scene Graph)
 from __future__ import annotations
 import math
@@ -36,7 +37,6 @@ class SceneNode:
         cos_a = math.cos(rad)
         sin_a = math.sin(rad)
 
-        # Rotasi vektor posisi lokal mengikuti sudut rotasi parent
         rotated_x = self.local_pos.x * cos_a - self.local_pos.y * sin_a
         rotated_y = self.local_pos.x * sin_a + self.local_pos.y * cos_a
 
@@ -61,42 +61,3 @@ class SceneNode:
     def draw(self, screen: pygame.Surface, camera: SceneNode):
         for child in self.children:
             child.draw(screen, camera)
-            
-    def cek_keseimbangan_badak(badak_atas, badak_bawah, batas_persen=0.49):
-        """
-        Mengecek apakah badak atas meleset lebih dari 49% lebar badak bawah.
-        Asumsi setiap node badak memiliki atribut/method get_world_rect() 
-        (pygame.Rect) atau atribut world_x (titik tengah) dan width.
-        
-        Mengembalikan tuple: (is_game_over: bool, arah_jatuh: str | None)
-        """
-        # Ambil batas kiri & kanan kedua badak (sesuaikan dengan struktur Node Anda)
-        if hasattr(badak_atas, "get_world_rect"):
-            rect_atas = badak_atas.get_world_rect()
-            rect_bawah = badak_bawah.get_world_rect()
-            atas_kiri, atas_kanan = rect_atas.left, rect_atas.right
-            bawah_kiri, bawah_kanan = rect_bawah.left, rect_bawah.right
-            lebar_bawah = rect_bawah.width
-        else:
-            # Jika Scene Graph menyimpan world_x sebagai titik tengah (center)
-            lebar_atas = badak_atas.width
-            lebar_bawah = badak_bawah.width
-            atas_kiri = badak_atas.world_x - (lebar_atas / 2)
-            atas_kanan = badak_atas.world_x + (lebar_atas / 2)
-            bawah_kiri = badak_bawah.world_x - (lebar_bawah / 2)
-            bawah_kanan = badak_bawah.world_x + (lebar_bawah / 2)
-
-        batas_maksimal = lebar_bawah * batas_persen
-
-        # 1. Cek jika badak atas bergeser ke KANAN > 49%
-        #    (sisi kiri badak atas melewati titik 49% dari tepi kiri badak bawah)
-        if atas_kiri > (bawah_kiri + batas_maksimal):
-            return True, "kanan"
-
-        # 2. Cek jika badak atas bergeser ke KIRI > 49%
-        #    (sisi kanan badak atas melewati titik 49% dari tepi kanan badak bawah)
-        if atas_kanan < (bawah_kanan - batas_maksimal):
-            return True, "kiri"
-
-        # Aman (tumpukan >= 51%)
-        return False, None

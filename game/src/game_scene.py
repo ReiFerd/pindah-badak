@@ -7,6 +7,7 @@ from src.entities import BlockNode, CameraNode, CraneNode, TowerNode
 from src.game_state import GameState
 from src.quiz_data import RHINO_CATALOG, QuizManager, QuizQuestion
 from src.scene_graph import SceneNode
+from src.procedural import ParticleSystem
 
 
 #<summary> Path folder sprites tempat 5 gambar .jfif badak disimpan
@@ -55,6 +56,9 @@ class GameScene:
         self.camera.add_child(self.crane)
 
         self.falling_block: BlockNode | None = None
+
+        # Sistem partikel visual; dibatasi agar efek tetap ringan.
+        self.particle_system = ParticleSystem(max_particles=80)
 
         # Pengelola kuis
         self.quiz_manager = QuizManager()
@@ -184,6 +188,9 @@ class GameScene:
         if self.falling_block is not None:
             self.world_root.remove_child(self.falling_block)
             self.falling_block = None
+
+        # Bersihkan efek partikel dari sesi sebelumnya.
+        self.particle_system.clear()
 
         self.quiz_manager = QuizManager()
 
@@ -317,6 +324,9 @@ class GameScene:
     def update(self, dt: float, state: GameState):
         self.world_root.update(dt)
 
+        # Perbarui seluruh partikel aktif.
+        self.particle_system.update(dt)
+
         if self.feedback_banner_timer > 0.0:
             self.feedback_banner_timer = max(
                 0.0, self.feedback_banner_timer - dt
@@ -444,6 +454,14 @@ class GameScene:
 
                 state.stacked_count = self.tower.count
 
+                # Efek debu muncul di titik badak menyentuh permukaan tumpukan.
+                block_screen_pos = self.camera.world_to_screen(block.get_world_position())
+                impact_position = (
+                    block_screen_pos.x,
+                    block_screen_pos.y + block.height / 2.0 - 4.0,
+                )
+                self.particle_system.emit_dust(impact_position, count=8)
+
                 # Perhitungan skor
                 offset_x = abs(
                     block.get_world_position().x - target_center_x
@@ -452,6 +470,10 @@ class GameScene:
                 if self.tower.count > 1 and offset_x <= 16.0:
                     points = 150
                     self.feedback_banner_text = "SEMPURNA! +150"
+                    # Kilauan tambahan menandai pendaratan sempurna.
+                    self.particle_system.emit_sparkles(
+                        (block_screen_pos.x, block_screen_pos.y), count=10
+                    )
                 else:
                     points = 100
                     self.feedback_banner_text = f"+{points}"
@@ -473,6 +495,13 @@ class GameScene:
             else:
                 block.has_missed = True
 
+                # Serpihan muncul ketika badak pertama kali dinyatakan meleset.
+                missed_screen_pos = self.camera.world_to_screen(block.get_world_position())
+                self.particle_system.emit_fragments(
+                    (missed_screen_pos.x, missed_screen_pos.y + block.height / 2.0),
+                    count=8,
+                )
+
                 direction = (
                     1.0
                     if block.get_world_position().x >= target_center_x
@@ -490,6 +519,9 @@ class GameScene:
         screen.fill(SKY_BLUE)
 
         self.world_root.draw(screen, self.camera)
+
+        # Render partikel di atas objek gameplay.
+        self.particle_system.draw(screen)
 
         if state.phase == "SWING":
             self._draw_swing_hint(screen)
