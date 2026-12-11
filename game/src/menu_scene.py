@@ -3,7 +3,7 @@ from pathlib import Path
 import pygame
 
 
-#<summary> Path menuju folder assets/sprites tempat hasil render PyCairo (.webp) tersimpan
+#<summary> Path menuju folder assets/sprites tempat hasil render PyCairo (.png) tersimpan
 SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 
 
@@ -39,22 +39,23 @@ class MenuButton:
 
 #<summary> Class utama yang mengatur seluruh gambar dan animasi di layar Menu Utama
 class MenuScene:
-    #<summary> Memuat seluruh aset .webp menu dan menentukan posisi awal tiap elemen
+    #<summary> Memuat seluruh aset .png menu dan menentukan posisi awal tiap elemen
     def __init__(self, width: int = 720, height: int = 720):
         self.width = width
         self.height = height
         self.time = 0.0
 
         # Memuat aset latar, judul, skor, dan dekorasi
-        self.bg_sky = self._load_sprite("bg_sky.webp")
-        self.title_wood = self._load_sprite("title_wood.webp")
-        self.label_highscore = self._load_sprite("label_highscore.webp")
-        self.sun_img = self._load_sprite("sun.webp")
-        self.cloud_img = self._load_sprite("cloud.webp")
-        self.gear_img = self._load_sprite("btn_settings.webp")
+        self.bg_sky = self._load_sprite("bg_sky.png")
+        self.title_wood = self._load_sprite("title_wood.png")
+        self.label_highscore = self._load_sprite("label_highscore.png")
+        self.sun_img = self._load_sprite("sun.png")
+        self.cloud_img = self._load_sprite("cloud.png")
+        self.gear_img = self._load_sprite("btn_settings.png")
 
-        # Font bawaan Pygame untuk angka high_score
+        # Font bawaan Pygame untuk angka skor terbaik tiap mode
         self.score_font = pygame.font.Font(None, 32)
+        self.mode_score_font = pygame.font.Font(None, 22)
 
         # Posisi & sudut rotasi matahari dan ikon gear
         self.sun_pos = (625, 95)
@@ -71,14 +72,16 @@ class MenuScene:
             {"x": 610.0, "y": 610.0, "speed": 20.0, "scale": 0.90},
         ]
 
-        # Tiga tombol utama di tengah layar
+        # Susunan vertikal tombol menu utama dengan ruang skor terbaik di bawah TANTANGAN & KEJAR_WAKTU
         self.buttons = [
-            MenuButton(self._load_sprite("btn_mulai.webp"), (360, 325), "MULAI"),
-            MenuButton(self._load_sprite("btn_pertanyaan.webp"), (360, 398), "PERTANYAAN"),
-            MenuButton(self._load_sprite("btn_keluar.webp"), (360, 468), "KELUAR"),
+            MenuButton(self._load_sprite("btn_mulai.png"), (360, 258), "MULAI"),
+            MenuButton(self._load_sprite("btn_tantangan.png"), (360, 324), "TANTANGAN"),
+            MenuButton(self._load_sprite("btn_waktu.png"), (360, 412), "KEJAR_WAKTU"),
+            MenuButton(self._load_sprite("btn_credit.png"), (360, 500), "CREDIT"),
+            MenuButton(self._load_sprite("btn_keluar.png"), (360, 566), "KELUAR"),
         ]
 
-    #<summary> Helper untuk memuat file sprite .webp dengan transparansi alpha
+    #<summary> Helper untuk memuat file sprite .png dengan transparansi alpha
     def _load_sprite(self, filename: str) -> pygame.Surface:
         return pygame.image.load(str(SPRITES_DIR / filename)).convert_alpha()
 
@@ -111,7 +114,13 @@ class MenuScene:
             btn.update(dt, mouse_pos)
 
     #<summary> Menggambar seluruh elemen layar menu dari lapisan paling belakang ke paling depan
-    def draw(self, screen: pygame.Surface, high_score: int):
+    def draw(
+        self,
+        screen: pygame.Surface,
+        high_score: int,
+        tantangan_high_score: int = 0,
+        waktu_high_score: int = 0,
+    ):
         # 1. Latar langit
         screen.blit(self.bg_sky, (0, 0))
 
@@ -131,19 +140,23 @@ class MenuScene:
 
         # 5. Papan judul "Pindah Badak!" mengambang naik-turun
         float_y = math.sin(self.time * 2.5) * 6.0
-        title_rect = self.title_wood.get_rect(center=(360, int(165 + float_y)))
+        title_rect = self.title_wood.get_rect(center=(360, int(135 + float_y)))
         screen.blit(self.title_wood, title_rect)
 
-        # 6. Label skor terbaik dan angkanya
+        # 6. Label skor terbaik mode Normal dan angkanya
         self._draw_highscore(screen, high_score)
 
-        # 7. Tombol MULAI, PERTANYAAN, dan KELUAR
+        # 7. Tombol MULAI, TANTANGAN, KEJAR_WAKTU, CREDIT, dan KELUAR
         for btn in self.buttons:
             btn.draw(screen)
 
+        # 8. Label skor terbaik tepat di bawah tombol TANTANGAN dan tombol KEJAR_WAKTU
+        self._draw_mode_highscore(screen, tantangan_high_score, 364)
+        self._draw_mode_highscore(screen, waktu_high_score, 452)
+
     #<summary> Menggambar badge "SKOR TERBAIK:" beserta angka high_score di sebelah kanannya
     def _draw_highscore(self, screen: pygame.Surface, high_score: int):
-        badge_rect = self.label_highscore.get_rect(center=(345, 240))
+        badge_rect = self.label_highscore.get_rect(center=(345, 198))
         screen.blit(self.label_highscore, badge_rect)
 
         score_str = str(high_score)
@@ -153,3 +166,13 @@ class MenuScene:
         score_rect = score_surf.get_rect(midleft=(badge_rect.right + 10, badge_rect.centery))
         screen.blit(shadow_surf, (score_rect.x + 2, score_rect.y + 2))
         screen.blit(score_surf, score_rect)
+
+    #<summary> Menggambar skor terbaik mode Tantangan / Kejar Waktu tepat di bawah tombolnya
+    def _draw_mode_highscore(self, screen: pygame.Surface, mode_high_score: int, center_y: int):
+        text = f"SKOR TERBAIK: {mode_high_score}"
+        shadow_surf = self.mode_score_font.render(text, True, (25, 45, 75))
+        text_surf = self.mode_score_font.render(text, True, (255, 238, 70))
+
+        text_rect = text_surf.get_rect(center=(360, center_y))
+        screen.blit(shadow_surf, (text_rect.x + 1, text_rect.y + 1))
+        screen.blit(text_surf, text_rect)

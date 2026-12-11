@@ -1,4 +1,4 @@
-stack-builder-project/
+pindah-badak/
 ├── tools/                        # Dijalankan lokal (TIDAK ikut di-bundle Pygbag)
 │   ├── procedural_cairo.py       # Fungsi procedural modelling dengan PyCairo
 │   └── build_assets.py           # Render PyCairo -> Pillow -> game/assets/sprites/*.webp
@@ -13,6 +13,9 @@ stack-builder-project/
 │       ├── procedural.py         # Procedural assembly & pemotongan balok saat runtime
 │       ├── entities.py           # TowerNode, BlockNode, CraneNode, CameraNode
 │       ├── __init__.py
-│       ├── menu_scene.py           
+│       ├── menu_scene.py
+│       ├── game_scene.py
+│       ├── tantangan_scene.py
+│       ├── kejarWaktu_scene.py        
 │       └── game_state.py         # Logika stack builder, skor, fisika ayunan
 └── requirements.txt              # pygame-ce, pycairo, pillow, pygbag

@@ -8,7 +8,7 @@ from src.quiz_data import RHINO_CATALOG, QuizManager, QuizQuestion
 from src.scene_graph import SceneNode
 
 
-#<summary> Path folder sprites tempat 5 gambar .jfif badak disimpan
+#<summary> Path folder sprites tempat aset .png dan 5 gambar .jfif badak disimpan
 SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 
 #<summary> Konstanta warna, ukuran badak, dan parameter gameplay
@@ -21,21 +21,24 @@ CAMERA_TRIGGER_STACK = 4
 
 #<summary> Class utama layar permainan yang mengatur kuis, crane Scene Graph, fisika jatuh, dan HUD
 class GameScene:
-    #<summary> Inisialisasi Scene Graph, aset badak .jfif, kuis, font, dan tata letak UI
+    #<summary> Inisialisasi Scene Graph, aset .png UI, aset badak .jfif, kuis, font, dan tata letak UI
     def __init__(self, width: int = 720, height: int = 720):
         self.width = width
         self.height = height
 
         # Font bawaan Pygame-ce (aman untuk web Pygbag)
-        self.font_hud = pygame.font.Font(None, 30)
+        self.font_hud = pygame.font.Font(None, 26)
         self.font_hud_big = pygame.font.Font(None, 38)
         self.font_quiz_title = pygame.font.Font(None, 28)
-        self.font_quiz_body = pygame.font.Font(None, 27)
+        self.font_quiz_body = pygame.font.Font(None, 23)
         self.font_option = pygame.font.Font(None, 24)
-        self.font_badge = pygame.font.Font(None, 22)
+        self.font_badge = pygame.font.Font(None, 20)
         self.font_title = pygame.font.Font(None, 54)
 
-        # Cache gambar badak ukuran gameplay (lebar 180px) dan ukuran preview pojok kanan bawah
+        # Muat aset UI .png dan aset badak .jfif
+        self.ui_sprites: dict[str, pygame.Surface] = {}
+        self._load_ui_sprites()
+
         self.rhino_surfaces: dict[str, pygame.Surface] = {}
         self.rhino_previews: dict[str, pygame.Surface] = {}
         self._load_all_rhinos()
@@ -63,25 +66,71 @@ class GameScene:
         self.settle_timer = 0.0
         self.feedback_banner_text = ""
         self.feedback_banner_timer = 0.0
+        self.swing_hint_dismissed = False
 
         # Tata letak tombol UI HUD, kuis, dan Game Over
         self._init_ui_rects()
 
-    #<summary> Menentukan posisi dan ukuran seluruh elemen UI agar rapi di layar 720x720
+    #<summary> Memuat seluruh aset UI statis .png yang dipakai di layar gameplay
+    def _load_ui_sprites(self):
+        self.ui_sprites["btn_back"] = self._load_webp("btn_back.png", (42, 32))
+        self.ui_sprites["score_board"] = self._load_webp("score_board.png", (140, 64))
+        self.ui_sprites["quiz_bg"] = self._load_webp("quiz_bg.png", (560, 420))
+        self.ui_sprites["quiz_question_box"] = self._load_webp("quiz_question_box.png", (540, 70))
+
+        for huruf in ("a", "b", "c", "d"):
+            self.ui_sprites[f"btn_opsi_{huruf}"] = self._load_webp(
+                f"btn_opsi_{huruf}.png", (240, 155)
+            )
+
+        # Variasi ukuran dari aset .png yang ada untuk pratinjau badak, hint, dan panel Game Over
+        self.ui_sprites["preview_box"] = pygame.transform.smoothscale(
+            self.ui_sprites["quiz_question_box"], (192, 148)
+        )
+        self.ui_sprites["hint_box"] = pygame.transform.smoothscale(
+            self.ui_sprites["quiz_question_box"], (385, 34)
+        )
+        self.ui_sprites["gameover_panel"] = pygame.transform.smoothscale(
+            self.ui_sprites["quiz_bg"], (440, 260)
+        )
+
+    #<summary> Membaca berkas .png dari folder sprites dengan fallback aman jika belum dibuat
+    def _load_webp(self, filename: str, fallback_size: tuple[int, int]) -> pygame.Surface:
+        path = SPRITES_DIR / filename
+        if path.exists():
+            return pygame.image.load(str(path)).convert_alpha()
+
+        placeholder = pygame.Surface(fallback_size, pygame.SRCALPHA)
+        placeholder.fill((235, 225, 245, 230))
+        pygame.draw.rect(placeholder, (90, 40, 115), placeholder.get_rect(), 3)
+        return placeholder
+
+    #<summary> Menentukan posisi dan ukuran seluruh elemen UI agar pas dengan dimensi aset .png
     def _init_ui_rects(self):
-        # Tombol kembali ke menu di pojok kiri atas
-        self.btn_menu_hud = pygame.Rect(16, 16, 98, 36)
+        # Tombol kembali ke menu di pojok kiri atas (42x32)
+        self.btn_menu_hud = self.ui_sprites["btn_back"].get_rect(topleft=(16, 16))
 
-        # Card kuis di tengah layar
-        self.quiz_card_rect = pygame.Rect(70, 155, 580, 155)
+        # Papan skor kayu di pojok kanan atas (140x64)
+        self.score_board_rect = self.ui_sprites["score_board"].get_rect(
+            topright=(self.width - 16, 12)
+        )
 
-        # Grid 2x2 opsi A, B, C, D tepat di bawah card kuis
-        opt_w = 280
-        opt_h = 70
-        gap_x = 20
-        gap_y = 16
-        start_x = 70
-        row1_y = self.quiz_card_rect.bottom + 18
+        # Panel latar kuis (560x420) di tengah layar, di atas kotak pratinjau badak
+        self.quiz_bg_rect = self.ui_sprites["quiz_bg"].get_rect(
+            centerx=self.width // 2, top=86
+        )
+
+        # Kotak pertanyaan (540x70) di bagian atas dalam quiz_bg
+        self.quiz_card_rect = self.ui_sprites["quiz_question_box"].get_rect(
+            centerx=self.quiz_bg_rect.centerx, top=self.quiz_bg_rect.top + 12
+        )
+
+        # Grid 2x2 opsi A, B, C, D (masing-masing 240x155) di bawah kotak pertanyaan
+        opt_w, opt_h = self.ui_sprites["btn_opsi_a"].get_size()
+        gap_x = 40
+        gap_y = 8
+        start_x = self.quiz_bg_rect.left + (self.quiz_bg_rect.width - (opt_w * 2 + gap_x)) // 2
+        row1_y = self.quiz_card_rect.bottom + 8
         row2_y = row1_y + opt_h + gap_y
 
         self.option_rects: dict[str, pygame.Rect] = {
@@ -94,9 +143,10 @@ class GameScene:
         # Kotak pratinjau badak yang ditanyakan di pojok kanan bawah layar
         self.preview_card_rect = pygame.Rect(self.width - 210, self.height - 165, 192, 148)
 
-        # Tombol pada layar Game Over
-        self.btn_retry = pygame.Rect(self.width // 2 - 175, 420, 165, 52)
-        self.btn_gameover_menu = pygame.Rect(self.width // 2 + 10, 420, 165, 52)
+        # Panel informasi pada layar Game Over
+        self.gameover_panel_rect = self.ui_sprites["gameover_panel"].get_rect(
+            center=(self.width // 2, 345)
+        )
 
     #<summary> Memuat seluruh berkas .jfif badak dengan lebar 180px dan tinggi proporsional
     def _load_all_rhinos(self):
@@ -146,6 +196,7 @@ class GameScene:
         self._prepare_next_quiz(state)
         self.feedback_banner_text = ""
         self.feedback_banner_timer = 0.0
+        self.swing_hint_dismissed = False
 
     #<summary> Menyiapkan soal kuis baru dan mengatur fase permainan ke QUIZ
     def _prepare_next_quiz(self, state: GameState):
@@ -165,7 +216,7 @@ class GameScene:
 
     #<summary> Memproses input klik mouse dan keyboard sesuai fase permainan saat ini
     def handle_event(self, event: pygame.event.Event, state: GameState):
-        # Tombol MENU pada HUD selalu aktif di semua fase
+        # Tombol kembali ke MENU pada HUD selalu aktif di semua fase
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.btn_menu_hud.collidepoint(event.pos):
                 state.go_to_menu()
@@ -218,6 +269,7 @@ class GameScene:
             )
         )
         if trigger_drop and self.crane.has_block:
+            self.swing_hint_dismissed = True
             block, world_pos = self.crane.drop_block()
             if block is not None:
                 block.local_pos.update(world_pos.x, world_pos.y)
@@ -228,13 +280,10 @@ class GameScene:
                 self.falling_block = block
                 state.phase = "FALL"
 
-    #<summary> Menangani tombol Main Lagi dan Kembali ke Menu saat Game Over
+    #<summary> Menangani klik di mana saja di layar (atau tombol SPACE/R) untuk mengulang saat Game Over
     def _handle_gameover_event(self, event: pygame.event.Event, state: GameState):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            if self.btn_retry.collidepoint(event.pos):
-                self.reset(state)
-            elif self.btn_gameover_menu.collidepoint(event.pos):
-                state.go_to_menu()
+            self.reset(state)
         elif event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_r):
             self.reset(state)
 
@@ -346,65 +395,75 @@ class GameScene:
 
     #<summary> Menggambar latar biru langit, seluruh Scene Graph, HUD skor, kuis, dan layar Game Over
     def draw(self, screen: pygame.Surface, state: GameState, mouse_pos: tuple[int, int]):
-        # 1. Background biru langit
+        # 1. Background biru langit (tetap cara lama agar ringan saat kamera bergerak naik)
         screen.fill(SKY_BLUE)
 
         # 2. Render seluruh Scene Graph (TowerNode, FallingBlock, CameraNode -> CraneNode -> ClawNode)
         self.world_root.draw(screen, self.camera)
 
-        # 3. Petunjuk kontrol saat fase ayunan crane
-        if state.phase == "SWING":
+        # 3. Petunjuk kontrol saat fase ayunan crane (di kiri atas di bawah tombol back)
+        if state.phase == "SWING" and not self.swing_hint_dismissed:
             self._draw_swing_hint(screen)
 
         # 4. Teks feedback skor sesaat setelah badak mendarat
         if self.feedback_banner_timer > 0.0:
             self._draw_feedback_banner(screen)
 
-        # 5. Overlay Kuis (Card tengah, opsi A/B/C/D di bawahnya, pratinjau badak kanan bawah)
+        # 5. Overlay Kuis (panel quiz_bg, kotak soal, opsi A/B/C/D, pratinjau badak kanan bawah)
         if state.phase == "QUIZ":
             self._draw_quiz_overlay(screen, mouse_pos)
 
-        # 6. HUD Skor, High Score, dan tombol Menu di bagian atas
+        # 6. HUD Skor, High Score, dan tombol Back di bagian atas
         self._draw_hud(screen, state, mouse_pos)
 
-        # 7. Overlay Game Over
+        # 7. Overlay Game Over (hanya informasi skor & instruksi klik untuk mengulang)
         if state.phase == "GAME_OVER":
             self._draw_gameover_overlay(screen, state, mouse_pos)
 
-    #<summary> Menggambar HUD bagian atas (tombol Menu, Skor saat ini, Skor Terbaik, jumlah badak)
+    #<summary> Menggambar HUD bagian atas menggunakan btn_back.png dan score_board.png
     def _draw_hud(self, screen: pygame.Surface, state: GameState, mouse_pos: tuple[int, int]):
-        # Tombol Menu
-        menu_hovered = self.btn_menu_hud.collidepoint(mouse_pos)
-        btn_color = (42, 92, 148) if menu_hovered else (30, 72, 120)
-        pygame.draw.rect(screen, btn_color, self.btn_menu_hud, border_radius=8)
-        pygame.draw.rect(screen, (255, 255, 255), self.btn_menu_hud, 2, border_radius=8)
-        menu_txt = self.font_hud.render("MENU", True, (255, 255, 255))
-        screen.blit(menu_txt, menu_txt.get_rect(center=self.btn_menu_hud.center))
+        # Tombol Kembali (btn_back.png)
+        back_pos = self.btn_menu_hud.topleft
+        if self.btn_menu_hud.collidepoint(mouse_pos):
+            back_pos = (back_pos[0] - 2, back_pos[1])
+        screen.blit(self.ui_sprites["btn_back"], back_pos)
 
-        # Panel skor di kanan atas
-        score_panel = pygame.Rect(self.width - 235, 12, 220, 62)
-        pygame.draw.rect(screen, (24, 58, 98), score_panel, border_radius=10)
-        pygame.draw.rect(screen, (255, 255, 255), score_panel, 2, border_radius=10)
+        # Papan skor kayu (score_board.png) + teks skor dinamis dari Pygame
+        screen.blit(self.ui_sprites["score_board"], self.score_board_rect)
 
         score_surf = self.font_hud.render(f"SKOR: {state.score}", True, (255, 238, 70))
-        best_surf = self.font_badge.render(
-            f"TERBAIK: {state.high_score}   |   BADAK: {state.stacked_count}",
-            True,
-            (225, 240, 255),
+        best_surf = self.font_badge.render(f"TERBAIK: {state.high_score}", True, (255, 245, 225))
+        screen.blit(
+            score_surf,
+            score_surf.get_rect(centerx=self.score_board_rect.centerx, top=self.score_board_rect.top + 12),
         )
-        screen.blit(score_surf, (score_panel.x + 12, score_panel.y + 8))
-        screen.blit(best_surf, (score_panel.x + 12, score_panel.y + 37))
+        screen.blit(
+            best_surf,
+            best_surf.get_rect(centerx=self.score_board_rect.centerx, top=self.score_board_rect.top + 37),
+        )
 
-    #<summary> Menggambar panduan singkat untuk menjatuhkan badak dari crane
+        # Info jumlah badak tertumpuk tepat di bawah papan skor
+        stack_text = f"Badak: {state.stacked_count}"
+        stack_shadow = self.font_badge.render(stack_text, True, (25, 45, 75))
+        stack_surf = self.font_badge.render(stack_text, True, (255, 255, 255))
+        stack_rect = stack_surf.get_rect(
+            centerx=self.score_board_rect.centerx, top=self.score_board_rect.bottom + 4
+        )
+        screen.blit(stack_shadow, (stack_rect.x + 1, stack_rect.y + 1))
+        screen.blit(stack_surf, stack_rect)
+
+    #<summary> Menggambar panduan singkat untuk menjatuhkan badak di kiri atas tepat di bawah btn_back
     def _draw_swing_hint(self, screen: pygame.Surface):
-        hint_bg = pygame.Rect(self.width // 2 - 195, self.height - 46, 390, 32)
-        pygame.draw.rect(screen, (24, 58, 98), hint_bg, border_radius=16)
+        hint_rect = self.ui_sprites["hint_box"].get_rect(
+            center=(self.width // 2, self.height // 2)
+        )
+        screen.blit(self.ui_sprites["hint_box"], hint_rect)
         hint_txt = self.font_badge.render(
             "Klik Layar atau Tekan SPASI untuk Menjatuhkan Badak",
             True,
-            (255, 255, 255),
+            (56, 24, 74),
         )
-        screen.blit(hint_txt, hint_txt.get_rect(center=hint_bg.center))
+        screen.blit(hint_txt, hint_txt.get_rect(center=hint_rect.center))
 
     #<summary> Menggambar notifikasi singkat nilai skor saat badak berhasil mendarat
     def _draw_feedback_banner(self, screen: pygame.Surface):
@@ -414,7 +473,7 @@ class GameScene:
         screen.blit(shadow, (pos.x + 2, pos.y + 2))
         screen.blit(txt, pos)
 
-    #<summary> Menggambar UI kuis: Card tengah, opsi A/B/C/D grid 2x2 di bawahnya, dan pratinjau badak kanan bawah
+    #<summary> Menggambar UI kuis full aset .png: quiz_bg, quiz_question_box, btn_opsi_a..d, dan pratinjau badak
     def _draw_quiz_overlay(self, screen: pygame.Surface, mouse_pos: tuple[int, int]):
         # Lapisan gelap tipis agar kuis terbaca jelas namun menara tetap terlihat di belakang
         dim = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
@@ -424,64 +483,67 @@ class GameScene:
         q = self.current_question
         rhino_name = RHINO_CATALOG[q.rhino_id]["name"]
 
-        # 1. Card Kuis di tengah layar
-        pygame.draw.rect(screen, (250, 252, 255), self.quiz_card_rect, border_radius=16)
-        pygame.draw.rect(screen, (36, 92, 152), self.quiz_card_rect, 4, border_radius=16)
+        # 1. Panel latar kuis (quiz_bg.png)
+        screen.blit(self.ui_sprites["quiz_bg"], self.quiz_bg_rect)
 
-        header_rect = pygame.Rect(
-            self.quiz_card_rect.x + 16,
-            self.quiz_card_rect.y - 16,
-            240,
-            32,
-        )
-        pygame.draw.rect(screen, (36, 92, 152), header_rect, border_radius=12)
-        header_txt = self.font_quiz_title.render(f"KUIS: {rhino_name.upper()}", True, (255, 255, 255))
-        screen.blit(header_txt, header_txt.get_rect(center=header_rect.center))
+        # Label judul spesies badak tepat di atas panel kuis
+        header_text = f"KUIS: {rhino_name.upper()}"
+        header_shadow = self.font_quiz_title.render(header_text, True, (25, 18, 45))
+        header_txt = self.font_quiz_title.render(header_text, True, (255, 255, 255))
+        header_pos = header_txt.get_rect(centerx=self.quiz_bg_rect.centerx, bottom=self.quiz_bg_rect.top - 8)
+        screen.blit(header_shadow, (header_pos.x + 2, header_pos.y + 2))
+        screen.blit(header_txt, header_pos)
 
-        # Bungkus teks pertanyaan agar tidak keluar dari batas card
-        lines = self._wrap_text(self.font_quiz_body, q.question, self.quiz_card_rect.width - 44)
-        total_h = len(lines) * 30
-        start_y = self.quiz_card_rect.centery - total_h // 2 + 6
+        # 2. Kotak pertanyaan (quiz_question_box.png) + teks pertanyaan dinamis
+        screen.blit(self.ui_sprites["quiz_question_box"], self.quiz_card_rect)
+
+        lines = self._wrap_text(self.font_quiz_body, q.question, self.quiz_card_rect.width - 32)
+        line_h = 22
+        total_h = len(lines) * line_h
+        start_y = self.quiz_card_rect.centery - total_h // 2
         for i, line in enumerate(lines):
-            line_surf = self.font_quiz_body.render(line, True, (28, 42, 62))
-            screen.blit(line_surf, line_surf.get_rect(centerx=self.quiz_card_rect.centerx, y=start_y + i * 30))
+            line_surf = self.font_quiz_body.render(line, True, (56, 24, 74))
+            screen.blit(
+                line_surf,
+                line_surf.get_rect(centerx=self.quiz_card_rect.centerx, top=start_y + i * line_h),
+            )
 
-        # 2. Opsi A (kiri atas), B (kanan atas), C (bawah A), D (bawah B)
+        # 3. Opsi A, B, C, D menggunakan btn_opsi_a..d.png (kotak abjad sudah menyatu di aset)
         for key in ("A", "B", "C", "D"):
             rect = self.option_rects[key]
             hovered = rect.collidepoint(mouse_pos) and self.quiz_feedback_state is None
 
-            bg_color = (232, 244, 255) if hovered else (255, 255, 255)
-            border_color = (42, 110, 180) if hovered else (80, 125, 170)
+            screen.blit(self.ui_sprites[f"btn_opsi_{key.lower()}"], rect)
 
-            # Pewarnaan feedback benar (hijau) / salah (merah)
+            # Lapisan tint halus saat hover atau saat feedback jawaban benar/salah
+            overlay_color = None
             if self.selected_option == key and self.quiz_feedback_state == "CORRECT":
-                bg_color = (195, 245, 200)
-                border_color = (38, 150, 62)
+                overlay_color = (55, 200, 90, 95)
             elif self.selected_option == key and self.quiz_feedback_state == "WRONG":
-                bg_color = (255, 205, 205)
-                border_color = (198, 46, 46)
+                overlay_color = (230, 60, 60, 95)
+            elif hovered:
+                overlay_color = (255, 255, 255, 65)
 
-            pygame.draw.rect(screen, bg_color, rect, border_radius=12)
-            pygame.draw.rect(screen, border_color, rect, 3, border_radius=12)
+            if overlay_color is not None:
+                tint = pygame.Surface(rect.size, pygame.SRCALPHA)
+                tint.fill(overlay_color)
+                screen.blit(tint, rect.topleft)
 
-            # Badge huruf opsi A/B/C/D
-            badge_rect = pygame.Rect(rect.x + 10, rect.centery - 16, 32, 32)
-            pygame.draw.rect(screen, border_color, badge_rect, border_radius=8)
-            badge_txt = self.font_option.render(key, True, (255, 255, 255))
-            screen.blit(badge_txt, badge_txt.get_rect(center=badge_rect.center))
-
-            # Teks jawaban dibungkus rapi
-            opt_lines = self._wrap_text(self.font_option, q.options[key], rect.width - 60)
-            opt_total_h = len(opt_lines) * 22
-            opt_start_y = rect.centery - opt_total_h // 2
+            # Teks jawaban diletakkan di ruang tengah-bawah agar tidak menimpa kotak abjad pojok kiri atas
+            opt_lines = self._wrap_text(self.font_option, q.options[key], rect.width - 32)
+            opt_line_h = 24
+            opt_total_h = len(opt_lines) * opt_line_h
+            text_area_center_y = rect.top + 96
+            opt_start_y = text_area_center_y - opt_total_h // 2
             for i, line in enumerate(opt_lines):
-                opt_surf = self.font_option.render(line, True, (25, 38, 55))
-                screen.blit(opt_surf, (badge_rect.right + 10, opt_start_y + i * 22))
+                opt_surf = self.font_option.render(line, True, (56, 24, 74))
+                screen.blit(
+                    opt_surf,
+                    opt_surf.get_rect(centerx=rect.centerx, top=opt_start_y + i * opt_line_h),
+                )
 
-        # 3. Gambar badak yang ditanyakan di pojok kanan bawah layar
-        pygame.draw.rect(screen, (255, 255, 255), self.preview_card_rect, border_radius=14)
-        pygame.draw.rect(screen, (36, 92, 152), self.preview_card_rect, 3, border_radius=14)
+        # 4. Gambar badak yang ditanyakan di pojok kanan bawah layar
+        screen.blit(self.ui_sprites["preview_box"], self.preview_card_rect)
 
         preview_img = self.rhino_previews[q.rhino_id]
         img_rect = preview_img.get_rect(
@@ -489,43 +551,34 @@ class GameScene:
         )
         screen.blit(preview_img, img_rect)
 
-        caption = self.font_badge.render(rhino_name, True, (30, 58, 95))
+        caption = self.font_badge.render(rhino_name, True, (56, 24, 74))
         screen.blit(
             caption,
             caption.get_rect(center=(self.preview_card_rect.centerx, self.preview_card_rect.bottom - 20)),
         )
 
-    #<summary> Menggambar layar Game Over beserta skor akhir, skor terbaik, dan tombol aksi
+    #<summary> Menggambar layar Game Over berisi informasi skor dan instruksi klik untuk mengulang
     def _draw_gameover_overlay(self, screen: pygame.Surface, state: GameState, mouse_pos: tuple[int, int]):
         dim = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         dim.fill((10, 22, 40, 165))
         screen.blit(dim, (0, 0))
 
-        panel = pygame.Rect(self.width // 2 - 210, 210, 420, 290)
-        pygame.draw.rect(screen, (248, 251, 255), panel, border_radius=18)
-        pygame.draw.rect(screen, (36, 92, 152), panel, 4, border_radius=18)
+        screen.blit(self.ui_sprites["gameover_panel"], self.gameover_panel_rect)
 
-        title = self.font_title.render("GAME OVER", True, (205, 52, 52))
-        screen.blit(title, title.get_rect(center=(self.width // 2, 260)))
+        title = self.font_title.render("GAME OVER", True, (205, 42, 62))
+        screen.blit(title, title.get_rect(center=(self.width // 2, 265)))
 
-        info1 = self.font_hud_big.render(f"Skor Akhir: {state.score}", True, (28, 48, 74))
-        info2 = self.font_hud.render(f"Skor Terbaik: {state.high_score}", True, (42, 92, 148))
-        info3 = self.font_hud.render(f"Total Badak Tertumpuk: {state.stacked_count}", True, (65, 85, 108))
-        screen.blit(info1, info1.get_rect(center=(self.width // 2, 318)))
-        screen.blit(info2, info2.get_rect(center=(self.width // 2, 355)))
-        screen.blit(info3, info3.get_rect(center=(self.width // 2, 385)))
+        info1 = self.font_hud_big.render(f"Skor Akhir: {state.score}", True, (56, 24, 74))
+        info2 = self.font_hud.render(f"Skor Terbaik: {state.high_score}", True, (89, 41, 115))
+        info3 = self.font_hud.render(f"Total Badak Tertumpuk: {state.stacked_count}", True, (89, 41, 115))
+        retry_hint = self.font_badge.render(
+            "Klik di mana saja pada layar untuk bermain lagi", True, (130, 52, 165)
+        )
 
-        # Tombol Main Lagi
-        retry_color = (48, 165, 82) if self.btn_retry.collidepoint(mouse_pos) else (36, 142, 68)
-        pygame.draw.rect(screen, retry_color, self.btn_retry, border_radius=10)
-        retry_txt = self.font_hud.render("MAIN LAGI", True, (255, 255, 255))
-        screen.blit(retry_txt, retry_txt.get_rect(center=self.btn_retry.center))
-
-        # Tombol Kembali ke Menu
-        menu_color = (48, 102, 162) if self.btn_gameover_menu.collidepoint(mouse_pos) else (34, 82, 136)
-        pygame.draw.rect(screen, menu_color, self.btn_gameover_menu, border_radius=10)
-        menu_txt = self.font_hud.render("KE MENU", True, (255, 255, 255))
-        screen.blit(menu_txt, menu_txt.get_rect(center=self.btn_gameover_menu.center))
+        screen.blit(info1, info1.get_rect(center=(self.width // 2, 322)))
+        screen.blit(info2, info2.get_rect(center=(self.width // 2, 360)))
+        screen.blit(info3, info3.get_rect(center=(self.width // 2, 390)))
+        screen.blit(retry_hint, retry_hint.get_rect(center=(self.width // 2, 435)))
 
     #<summary> Helper pembungkus teks multi-baris agar pas di dalam lebar kotak UI
     def _wrap_text(self, font: pygame.font.Font, text: str, max_width: int) -> list[str]:

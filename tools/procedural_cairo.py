@@ -41,7 +41,7 @@ def draw_sky_background(width=720, height=720):
     return surface
 
 
-# --- NOMOR 1, 2, 3: TOMBOL MENU (MULAI, PERTANYAAN, KELUAR) ---
+# --- NOMOR 1, 2, 3: TOMBOL MENU (MULAI, CREDIT, KELUAR) ---
 def draw_menu_button(text: str, width=240, height=56, bg_color=(1.0, 0.78, 0.18)):
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
     ctx = cairo.Context(surface)
@@ -145,46 +145,22 @@ def draw_sun(size=180):
 
 
 # --- NOMOR 6: LABEL SKOR TERBAIK ---
-def draw_highscore_badge(text="SKOR TERBAIK", font_size=22):
-    # Hitung ukuran teks terlebih dahulu menggunakan surface sementara
-    tmp_surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
-    tmp_ctx = cairo.Context(tmp_surface)
-    tmp_ctx.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-    tmp_ctx.set_font_size(font_size)
-    ext = tmp_ctx.text_extents(text)
-
-    padding = 10
-    width = math.ceil(ext.width) + (padding * 2)
-    height = math.ceil(ext.height) + (padding * 2)
-
+def draw_highscore_badge(text="SKOR TERBAIK", width=200, height=40, font_size=22):
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
     ctx = cairo.Context(surface)
+
     ctx.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
     ctx.set_font_size(font_size)
 
-    x = padding - ext.x_bearing
-    y = padding - ext.y_bearing
-
-    # 1. Drop shadow halus
-    ctx.move_to(x + 2, y + 2.5)
-    ctx.text_path(text)
+    # Bayangan teks
     ctx.set_source_rgba(0.15, 0.0, 0.0, 0.45)
-    ctx.fill()
+    ctx.move_to(12, 30)
+    ctx.show_text(text)
 
-    # 2. Outline putih agar kontras di atas background langit biru
-    ctx.move_to(x, y)
-    ctx.text_path(text)
-    ctx.set_source_rgba(1.0, 1.0, 1.0, 0.95)
-    ctx.set_line_width(3.0)
-    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-    ctx.stroke_preserve()
-
-    # 3. Warna teks gradasi merah
-    grad = cairo.LinearGradient(0, y + ext.y_bearing, 0, y + ext.y_bearing + ext.height)
-    grad.add_color_stop_rgb(0.0, 1.0, 0.25, 0.20)
-    grad.add_color_stop_rgb(1.0, 0.78, 0.05, 0.05)
-    ctx.set_source(grad)
-    ctx.fill()
+    # Teks utama warna merah
+    ctx.set_source_rgb(0.95, 0.15, 0.15)
+    ctx.move_to(10, 28)
+    ctx.show_text(text)
 
     return surface
 
@@ -239,18 +215,111 @@ def draw_cloud(width=180, height=90):
     ctx.fill()
     return surface
 
+def draw_quiz_bg(width=560, height=420):
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(surface)
 
-if __name__ == "__main__":
-    OUT_DIR = Path(__file__).resolve().parent.parent / "game" / "assets" / "sprites"
+    ctx.set_source_rgba(1.0, 0.8, 0.8, 0.95)
+    ctx.rectangle(0, 0, width, height)
+    ctx.fill_preserve()
 
-    save_to_webp(draw_sky_background(720, 720), OUT_DIR / "bg_sky.webp")
-    save_to_webp(draw_menu_button("MULAI", width=230, height=54), OUT_DIR / "btn_mulai.webp")
-    save_to_webp(draw_menu_button("PERTANYAAN", width=230, height=54), OUT_DIR / "btn_pertanyaan.webp")
-    save_to_webp(draw_menu_button("KELUAR", width=180, height=48, bg_color=(0.95, 0.45, 0.35)), OUT_DIR / "btn_keluar.webp")
-    save_to_webp(draw_wood_banner("Pindah Badak!", width=360, height=70), OUT_DIR / "title_wood.webp")
-    save_to_webp(draw_sun(180), OUT_DIR / "sun.webp")
-    save_to_webp(draw_highscore_badge("SKOR TERBAIK"), OUT_DIR / "label_highscore.webp")
-    save_to_webp(draw_gear_icon(56), OUT_DIR / "btn_settings.webp")
-    save_to_webp(draw_cloud(180, 90), OUT_DIR / "cloud.webp")
+    ctx.set_source_rgba(0.9, 0.0, 1.0, 0.95)
+    ctx.set_line_width(4)
+    ctx.stroke()
+    return surface
 
-    print("Semua aset menu berhasil dibuat di:", OUT_DIR)
+def draw_quiz_option(label: str, width=240, height=155):
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(surface)
+
+    # Kotak jawaban utama (fill putih keunguan, garis tepi ungu tua)
+    ctx.rectangle(2, 2, width - 4, height - 4)
+    ctx.set_source_rgb(0.93, 0.90, 0.95)
+    ctx.fill_preserve()
+
+    ctx.set_source_rgb(0.35, 0.16, 0.45)
+    ctx.set_line_width(4)
+    ctx.stroke()
+
+    # Kotak abjad di pojok kiri atas (fill putih agak pink, garis tepi pink)
+    ctx.rectangle(16, 16, 28, 28)
+    ctx.set_source_rgb(1.0, 0.93, 0.98)
+    ctx.fill_preserve()
+
+    ctx.set_source_rgb(0.98, 0.12, 0.82)
+    ctx.set_line_width(3)
+    ctx.stroke()
+
+    # Huruf abjad warna pink di tengah kotak kecil
+    ctx.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(16)
+    ctx.set_source_rgb(0.98, 0.12, 0.82)
+    ctx.move_to(24.5, 36)
+    ctx.show_text(label)
+
+    return surface
+
+def draw_back_btn(width=42, height=32):
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(surface)
+
+    ctx.set_source_rgb(0.95, 0.15, 0.15)
+    ctx.set_line_width(5)
+
+    # Garis batang horizontal (kiri ke kanan)
+    ctx.move_to(6, height / 2)
+    ctx.line_to(width - 6, height / 2)
+    ctx.stroke()
+
+    # Kepala panah bentuk "<" menghadap kiri
+    ctx.move_to(width * 0.42, 6)
+    ctx.line_to(6, height / 2)
+    ctx.line_to(width * 0.42, height - 6)
+    ctx.stroke()
+
+    return surface
+
+def draw_quiz_question(width=540, height=70):
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(surface)
+
+    # Kotak pertanyaan (fill putih keunguan, garis tepi ungu tua)
+    ctx.rectangle(2, 2, width - 4, height - 4)
+    ctx.set_source_rgb(0.93, 0.90, 0.95)
+    ctx.fill_preserve()
+
+    ctx.set_source_rgb(0.35, 0.16, 0.45)
+    ctx.set_line_width(4)
+    ctx.stroke()
+
+    return surface
+
+def draw_score_board(width=140, height=64):
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(surface)
+
+    # Warna dasar kayu cokelat
+    ctx.rectangle(3, 3, width - 6, height - 6)
+    ctx.set_source_rgb(0.52, 0.30, 0.14)
+    ctx.fill_preserve()
+
+    # Bingkai kayu lebih gelap
+    ctx.set_source_rgb(0.32, 0.18, 0.07)
+    ctx.set_line_width(4)
+    ctx.stroke()
+
+    # Garis serat kayu horizontal sederhana
+    ctx.set_source_rgb(0.42, 0.24, 0.10)
+    ctx.set_line_width(1.5)
+    for y_line in [14, 23, 32]:
+        ctx.move_to(10, y_line)
+        ctx.line_to(width - 10, y_line)
+        ctx.stroke()
+
+    # Paku di keempat sudut papan
+    ctx.set_source_rgb(0.82, 0.82, 0.84)
+    for px, py in [(12, 12), (width - 12, 12), (12, height - 12), (width - 12, height - 12)]:
+        ctx.arc(px, py, 3, 0, 2 * math.pi)
+        ctx.fill()
+
+    return surface

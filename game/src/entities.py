@@ -102,7 +102,7 @@ class TowerNode(SceneNode):
         super().__init__(0.0, 0.0, 0.0)
         self.ground_y = ground_y
         self.screen_width = screen_width
-        self.platform_width = 300
+        self.platform_width = 220
         self.blocks: list[BlockNode] = []
 
     #<summary> Mengembalikan jumlah badak yang sudah tertumpuk
