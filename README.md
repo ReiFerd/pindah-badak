@@ -65,20 +65,57 @@ Berisi arsitektur *scene graph*, entitas gim, logika permainan, serta pengaturan
 
 ---
 
-## Panduan Singkat Build & Menjalankan Proyek
+## Panduan Instalasi & Menjalankan Proyek
 
-1. **Instalasi dependensi:**
+1. **Buat virtual environment (`.venv`):**
+   * **Windows:**
+     ```bash
+     python -m venv .venv
+     ```
+   * **Linux / macOS:**
+     ```bash
+     python3 -m venv .venv
+     ```
+
+2. **Aktifkan virtual environment (`.venv`):**
+   * **Windows (Command Prompt / CMD):**
+     ```cmd
+     .venv\Scripts\activate
+     ```
+   * **Windows (PowerShell):**
+     ```powershell
+     .venv\Scripts\Activate.ps1
+     ```
+   * **Linux / macOS:**
+     ```bash
+     source .venv/bin/activate
+     ```
+   > **Catatan:** Pastikan awalan `(.venv)` sudah muncul di baris terminal sebelum lanjut ke langkah berikutnya.
+
+3. **Instalasi dependensi:**
    ```bash
    pip install -r requirements.txt
    ```
-2. **Generate / *baking* aset sprite secara lokal:**
+
+4. **Generate / *baking* aset sprite secara lokal:**
    ```bash
    python tools/build_assets.py
    ```
-3. **Menjalankan atau mem-build versi web dengan Pygbag:**
+
+5. **Menjalankan gim secara langsung di jendela desktop:**
+   * **Windows:**
+     ```bash
+     python game\main.py
+     ```
+   * **Linux / macOS:**
+     ```bash
+     python game/main.py
+     ```
+6. **Menjalankan atau mem-build versi web dengan Pygbag:**
    ```bash
    pygbag game
    ```
+   Setelah server lokal berjalan, buka `http://localhost:8000` di browser untuk memainkan gim.
 
 ---
 
