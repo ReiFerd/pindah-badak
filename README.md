@@ -170,7 +170,7 @@ Seluruh referensi visual spesies badak berasal dari dokumentasi terbuka dan lemb
 
 | Spesies | Sumber | Tautan |
 | :--- | :--- | :--- |
-| Badak India | Wikimedia Commons | [Indian_rhinoceros_(Rhinoceros_unicornis)_1.jpg](<https://commons.wikimedia.org/wiki/File:Indian_rhinoceros_(Rhinoceros_unicornis)_1.jpg>) |
+| Badak India | Wikimedia Commons | [Indian_rhinoceros_(Rhinoceros_unicornis)_4.jpg](<https://commons.wikimedia.org/wiki/File:Indian_rhinoceros_(Rhinoceros_unicornis)_4.jpg>) |
 | Badak Hitam | Wikimedia Commons | [Diceros_bicornis_-_profile_-_Etosha_2014.jpg](https://commons.wikimedia.org/wiki/File:Diceros_bicornis_-_profile_-_Etosha_2014.jpg) |
 | Badak Putih | Wikimedia Commons | [Adult_White_Rhinoceros_(Ceratotherium_simum_simum)_(CWPG).jpg](<https://commons.wikimedia.org/wiki/File:Adult_White_Rhinoceros_(Ceratotherium_simum_simum)_(CWPG).jpg>) |
 | Badak Jawa | KSDAE Kementerian Kehutanan | [Galeri Foto KSDAE](https://ksdae.kehutanan.go.id/galeri/foto/48747c5a-ba26-46e6-b98a-8124bea50a0e/) |
