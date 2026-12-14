@@ -14,9 +14,9 @@ SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 #<summary> Konstanta warna, ukuran badak, dan parameter gameplay
 SKY_BLUE = (135, 206, 235)
 RHINO_TARGET_WIDTH = 180
-MIN_OVERLAP_RATIO = 0.30     # Rasio minimum pendaratan di landasan tanah (badak pertama)
+MIN_OVERLAP_RATIO = 0.40     # Rasio minimum pendaratan di landasan tanah (badak pertama)
 MAX_OVERHANG_RATIO = 0.49    # Batas maksimal meleset (> 49% lebar badak bawah = Game Over)
-CAMERA_TRIGGER_STACK = 4
+CAMERA_TRIGGER_STACK = 3
 
 
 #<summary> Class utama layar permainan yang mengatur kuis, crane Scene Graph, fisika jatuh, dan HUD
@@ -380,7 +380,7 @@ class GameScene:
                 state.add_score(points)
                 self.feedback_banner_timer = 1.0
 
-                # Logika Kamera: mulai naik setelah 4 badak pertama tertumpuk,
+                # Logika Kamera: mulai naik setelah 3 badak pertama tertumpuk,
                 # dan naik sebesar tinggi objek badak setiap selesai menjatuhkan 1 blok
                 if self.tower.count >= CAMERA_TRIGGER_STACK:
                     self.camera.move_up(block.height)
@@ -519,8 +519,11 @@ class GameScene:
             overlay_color = None
             if self.selected_option == key and self.quiz_feedback_state == "CORRECT":
                 overlay_color = (55, 200, 90, 95)
-            elif self.selected_option == key and self.quiz_feedback_state == "WRONG":
-                overlay_color = (230, 60, 60, 95)
+            elif self.quiz_feedback_state == "WRONG":
+                if self.selected_option == key:
+                    overlay_color = (230, 60, 60, 95)
+                elif key == q.answer:
+                    overlay_color = (55, 200, 90, 95)
             elif hovered:
                 overlay_color = (255, 255, 255, 65)
 

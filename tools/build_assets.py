@@ -16,10 +16,6 @@ def cairo_surface_to_pil(surface: cairo.ImageSurface) -> Image.Image:
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Hapus sisa file .webp lama agar tidak ikut terbawa saat build Pygbag
-    for old_webp in OUTPUT_DIR.glob("*.webp"):
-        old_webp.unlink()
-
     assets = {
         # Latar belakang
         "bg_sky.png": pc.draw_sky_background(720, 720),
@@ -51,6 +47,11 @@ def main():
         "btn_back.png": pc.draw_back_btn(width=42, height=32),
         "quiz_question_box.png": pc.draw_quiz_question(width=540, height=70),
         "score_board.png": pc.draw_score_board(width=140, height=64),
+
+        "tree_1.png": pc.draw_lsystem_tree(width=240, height=220, iterations=3, angle_deg=45.0, seed=10),
+        "tree_2.png": pc.draw_lsystem_tree(width=240, height=220, iterations=4, angle_deg=40.5, seed=20),
+        "tree_3.png": pc.draw_lsystem_tree(width=240, height=220, iterations=3, angle_deg=43.5, seed=22),
+        "tree_4.png": pc.draw_lsystem_tree(width=240, height=220, iterations=4, angle_deg=44.5, seed=15),
     }
 
     for filename, surface in assets.items():

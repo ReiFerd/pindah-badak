@@ -1,4 +1,4 @@
-#<summary> Layar mode Kejar Waktu Pindah Badak: 1 sesi dibatasi 5 menit tanpa penalti salah jawab
+#<summary> Layar mode Kejar Waktu Pindah Badak: 1 sesi dibatasi waktu tertentu tanpa penalti salah jawab
 from pathlib import Path
 import pygame
 
@@ -11,12 +11,12 @@ from src.scene_graph import SceneNode
 #<summary> Path folder sprites tempat aset .png dan 5 gambar badak disimpan
 SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 
-#<summary> Konstanta warna, ukuran badak, aturan fisika, dan durasi sesi 5 menit
+#<summary> Konstanta warna, ukuran badak, aturan fisika, dan durasi default sesi 5 menit
 SKY_BLUE = (135, 206, 235)
 RHINO_TARGET_WIDTH = 180
-MIN_OVERLAP_RATIO = 0.30
+MIN_OVERLAP_RATIO = 0.40
 MAX_OVERHANG_RATIO = 0.49
-CAMERA_TRIGGER_STACK = 4
+CAMERA_TRIGGER_STACK = 3
 
 SESSION_TIME_LIMIT = 300.0
 
@@ -64,8 +64,9 @@ class KejarWaktuScene:
         self.quiz_feedback_state: str | None = None  # "CORRECT" atau "WRONG"
         self.quiz_feedback_timer = 0.0
 
-        # Timer hitung mundur 5 menit per sesi
-        self.session_timer = SESSION_TIME_LIMIT
+        # Timer hitung mundur per sesi (dapat diubah melalui menu pengaturan)
+        self.session_time_limit = SESSION_TIME_LIMIT
+        self.session_timer = self.session_time_limit
         self.is_time_up = False
 
         # Timer jeda singkat setelah blok mendarat & teks feedback skor melayang
@@ -177,8 +178,8 @@ class KejarWaktuScene:
         placeholder.blit(label, label.get_rect(center=(target_width // 2, 60)))
         return placeholder
 
-    #<summary> Mengatur ulang seluruh elemen Scene Graph dan timer 5 menit saat sesi baru dimulai
-    def reset(self, state: GameState):
+    #<summary> Mengatur ulang seluruh elemen Scene Graph dan timer sesuai pengaturan saat sesi baru dimulai
+    def reset(self, state: GameState, session_time_limit: float | None = None):
         state.reset()
         self.tower.reset()
         self.camera.reset()
@@ -190,7 +191,10 @@ class KejarWaktuScene:
             self.world_root.remove_child(self.falling_block)
             self.falling_block = None
 
-        self.session_timer = SESSION_TIME_LIMIT
+        if session_time_limit is not None:
+            self.session_time_limit = float(max(1, int(session_time_limit)))
+
+        self.session_timer = self.session_time_limit
         self.is_time_up = False
         self.quiz_manager = QuizManager()
         self._prepare_next_quiz(state)
@@ -286,7 +290,7 @@ class KejarWaktuScene:
         elif event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_r):
             self.reset(state)
 
-    #<summary> Memperbarui Scene Graph, timer sesi 5 menit, dan deteksi pendaratan tiap frame
+    #<summary> Memperbarui Scene Graph, timer sesi, dan deteksi pendaratan tiap frame
     def update(self, dt: float, state: GameState):
         self.world_root.update(dt)
 
@@ -427,7 +431,8 @@ class KejarWaktuScene:
         )
 
         bar_max_w = self.timer_box_rect.width - 24
-        bar_w = int(bar_max_w * (self.session_timer / SESSION_TIME_LIMIT))
+        ratio = min(1.0, self.session_timer / max(1.0, self.session_time_limit))
+        bar_w = int(bar_max_w * ratio)
         if bar_w > 0:
             bar_surf = pygame.Surface((bar_w, 5))
             bar_surf.fill((225, 55, 75) if self.session_timer <= 30.0 else (245, 40, 195))
@@ -516,8 +521,11 @@ class KejarWaktuScene:
             overlay_color = None
             if self.selected_option == key and self.quiz_feedback_state == "CORRECT":
                 overlay_color = (55, 200, 90, 95)
-            elif self.selected_option == key and self.quiz_feedback_state == "WRONG":
-                overlay_color = (230, 60, 60, 95)
+            elif self.quiz_feedback_state == "WRONG":
+                if self.selected_option == key:
+                    overlay_color = (230, 60, 60, 95)
+                elif key == q.answer:
+                    overlay_color = (55, 200, 90, 95)
             elif hovered:
                 overlay_color = (255, 255, 255, 65)
 

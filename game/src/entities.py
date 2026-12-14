@@ -42,6 +42,27 @@ class BlockNode(SceneNode):
         self.surface = surface
         self.width, self.height = surface.get_size()
 
+        # Gabungkan sprite utama dengan bingkai luar & highlight agar ikut berputar saat meleset
+        self._framed_surface = self.surface.copy()
+        pygame.draw.rect(
+            self._framed_surface, (48, 68, 86), (0, 0, self.width, self.height), 2
+        )
+        if self.width > 8 and self.height > 8:
+            pygame.draw.line(
+                self._framed_surface,
+                (255, 255, 255),
+                (4, 3),
+                (self.width - 4, 3),
+                2,
+            )
+            pygame.draw.line(
+                self._framed_surface,
+                (112, 128, 143),
+                (3, self.height - 3),
+                (self.width - 3, self.height - 3),
+                1,
+            )
+
         # Lapisan visual tambahan untuk memberi kesan ketebalan pada balok.
         # Ukuran surface fisik dan properti collision tetap sama.
         self._backing_surface = pygame.Surface(
@@ -98,9 +119,9 @@ class BlockNode(SceneNode):
         world_pos, world_angle = self.get_world_transform()
         screen_pos = camera.world_to_screen(world_pos)
 
-        # Putar seluruh lapisan dengan sudut yang sama agar dekorasi tetap mengikuti objek.
+        # Putar seluruh lapisan dengan sudut yang sama agar bingkai dan dekorasi mengikuti objek.
         if abs(world_angle) > 0.5:
-            img = pygame.transform.rotozoom(self.surface, -world_angle, 1.0)
+            img = pygame.transform.rotozoom(self._framed_surface, -world_angle, 1.0)
             backing = pygame.transform.rotozoom(
                 self._backing_surface, -world_angle, 1.0
             )
@@ -108,7 +129,7 @@ class BlockNode(SceneNode):
                 self._shadow_surface, -world_angle, 1.0
             )
         else:
-            img = self.surface
+            img = self._framed_surface
             backing = self._backing_surface
             shadow = self._shadow_surface
 
@@ -125,29 +146,7 @@ class BlockNode(SceneNode):
         )
         screen.blit(shadow, shadow_rect)
         screen.blit(backing, backing_rect)
-
-        # Sprite utama tetap menggunakan ukuran asli sehingga batas fisika tidak berubah.
         screen.blit(img, rect)
-
-        # Bingkai luar dan highlight tipis memperjelas sisi depan balok.
-        pygame.draw.rect(
-            screen, (48, 68, 86), rect, 2
-        )
-        if rect.width > 8 and rect.height > 8:
-            pygame.draw.line(
-                screen,
-                (255, 255, 255),
-                (rect.left + 4, rect.top + 3),
-                (rect.right - 4, rect.top + 3),
-                2,
-            )
-            pygame.draw.line(
-                screen,
-                (112, 128, 143),
-                (rect.left + 3, rect.bottom - 3),
-                (rect.right - 3, rect.bottom - 3),
-                1,
-            )
 
         super().draw(screen, camera)
 
@@ -229,6 +228,7 @@ class ClawNode(SceneNode):
         block = self.carried_block
         world_pos = block.get_world_position()
         self.remove_child(block)
+        block.local_angle = 0.0
         self.carried_block = None
         return block, world_pos
 
@@ -284,14 +284,14 @@ class CraneNode(SceneNode):
     def set_difficulty(self, stacked_count: int):
         self.swing_speed = min(3.4, 1.9 + stacked_count * 0.08)
 
-    #<summary> Memperbarui sudut ayunan pendulum crane dan menjaga blok tetap tegak melalui counter-rotation
+    #<summary> Memperbarui sudut ayunan pendulum crane dan menjaga blok tetap tegak penuh
     def update(self, dt: float):
         self.time += dt
         self.local_angle = math.sin(self.time * self.swing_speed) * self.max_angle
 
-        # Counter-rotation halus agar objek badak menggantung rata (tidak miring ekstrem)
+        # Counter-rotation penuh agar objek badak selalu tegak lurus (0 derajat)
         if self.claw.carried_block is not None:
-            self.claw.carried_block.local_angle = -self.local_angle * 0.9
+            self.claw.carried_block.local_angle = -self.local_angle
 
         super().update(dt)
 

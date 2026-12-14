@@ -1,10 +1,8 @@
-import cairo
-
 import math
+import random
 from pathlib import Path
 import cairo
 from PIL import Image
-
 
 def save_to_webp(surface: cairo.ImageSurface, output_path: Path):
     """Menyimpan Cairo surface menjadi file .webp transparan."""
@@ -321,5 +319,78 @@ def draw_score_board(width=140, height=64):
     for px, py in [(12, 12), (width - 12, 12), (12, height - 12), (width - 12, height - 12)]:
         ctx.arc(px, py, 3, 0, 2 * math.pi)
         ctx.fill()
+
+    return surface
+
+
+#<summary> Mengembangkan string awal (axiom) berdasarkan aturan produksi L-System sebanyak N iterasi
+def generate_lsystem(axiom: str, rules: dict[str, str], iterations: int) -> str:
+    #<summary> Inisialisasi string generasi ke-0 menggunakan aksioma awal
+    current = axiom
+    #<summary> Melakukan string rewriting secara berulang: simbol yang punya aturan diganti, konstanta tetap dipertahankan
+    for _ in range(iterations):
+        current = "".join(rules.get(ch, ch) for ch in current)
+    #<summary> Mengembalikan rangkaian instruksi simbol hasil akhir ekspansi L-System
+    return current
+
+#<summary> Menghasilkan sprite pohon savana prosedural menggunakan algoritma L-System dan Turtle Graphics
+def draw_lsystem_tree(width=240, height=220, iterations=4, angle_deg=22.5, seed=10):
+    #<summary> Inisialisasi random seed deterministik agar variasi pohon konsisten serta kanvas PyCairo transparan
+    rng = random.Random(seed)
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+    ctx = cairo.Context(surface)
+
+    #<summary> Definisi aksioma dan aturan produksi (grammar) L-System untuk membentuk struktur percabangan pohon
+    axiom = "X"
+    rules = {
+        "X": "F+[[X]-X]-F[-FX]+X",
+        "F": "FF",
+    }
+    instructions = generate_lsystem(axiom, rules, iterations)
+
+    #<summary> Menghitung panjang segmen batang dan sudut rotasi agar tinggi pohon proporsional terhadap kanvas
+    max_steps = max(1, (2 ** (iterations + 1)) - 2)
+    step_length = (height * 0.78) / max_steps
+    angle_rad = math.radians(angle_deg)
+
+    #<summary> Mengatur posisi awal pangkal pohon di bagian bawah kanvas dan gaya ujung garis membulat
+    ctx.translate(width * 0.46, height - 8)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    depth = 0
+
+    #<summary> Menerjemahkan setiap simbol hasil ekspansi L-System menjadi gerakan menggambar vektor
+    for cmd in instructions:
+        #<summary> Simbol 'F': Menggambar segmen batang/ranting yang menipis tiap kedalaman cabang lalu memajukan posisi
+        if cmd == "F":
+            ctx.set_line_width(max(1.4, 6.0 - depth * 0.85))
+            ctx.set_source_rgb(0.42, 0.25, 0.12)
+            ctx.move_to(0, 0)
+            ctx.line_to(0, -step_length)
+            ctx.stroke()
+            ctx.translate(0, -step_length)
+
+        #<summary> Simbol 'X': Menggambar daun hijau dengan variasi kecerahan dan ukuran di ujung ranting
+        elif cmd == "X":
+            green = rng.uniform(0.58, 0.76)
+            radius = rng.uniform(3.0, 4.6)
+            ctx.set_source_rgba(0.22, green, 0.26, 0.92)
+            ctx.arc(0, 0, radius, 0, 2 * math.pi)
+            ctx.fill()
+
+        #<summary> Simbol '+' dan '-': Memutar orientasi arah tumbuh cabang searah atau berlawanan jarum jam
+        elif cmd == "+":
+            ctx.rotate(angle_rad)
+
+        elif cmd == "-":
+            ctx.rotate(-angle_rad)
+
+        #<summary> Simbol '[' dan ']': Menyimpan (push) dan mengembalikan (pop) matriks transformasi untuk membuat cabang
+        elif cmd == "[":
+            ctx.save()
+            depth += 1
+
+        elif cmd == "]":
+            ctx.restore()
+            depth = max(0, depth - 1)
 
     return surface

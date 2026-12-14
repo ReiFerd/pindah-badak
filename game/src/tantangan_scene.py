@@ -1,4 +1,4 @@
-#<summary> Layar mode Tantangan Pindah Badak: timer 30 detik per soal & batas kesalahan 0/3
+#<summary> Layar mode Tantangan Pindah Badak: timer per soal & batas kesalahan dari pengaturan
 from pathlib import Path
 import pygame
 
@@ -11,12 +11,12 @@ from src.scene_graph import SceneNode
 #<summary> Path folder sprites tempat aset .png dan 5 gambar badak disimpan
 SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 
-#<summary> Konstanta warna, ukuran badak, aturan fisika, dan aturan mode Tantangan
+#<summary> Konstanta warna, ukuran badak, aturan fisika, dan nilai default mode Tantangan
 SKY_BLUE = (135, 206, 235)
 RHINO_TARGET_WIDTH = 180
-MIN_OVERLAP_RATIO = 0.30
+MIN_OVERLAP_RATIO = 0.40
 MAX_OVERHANG_RATIO = 0.49
-CAMERA_TRIGGER_STACK = 4
+CAMERA_TRIGGER_STACK = 3
 
 QUIZ_TIME_LIMIT = 30.0
 MAX_MISTAKES = 3
@@ -58,14 +58,16 @@ class TantanganScene:
 
         self.falling_block: BlockNode | None = None
 
-        # Pengelola kuis, timer 30 detik, dan penghitung kesalahan 0/3
+        # Pengelola kuis, timer per soal, dan batas kesalahan (dapat diubah dari menu pengaturan)
         self.quiz_manager = QuizManager()
         self.current_question: QuizQuestion = self.quiz_manager.next_question()
         self.selected_option: str | None = None
         self.quiz_feedback_state: str | None = None  # "CORRECT", "WRONG", atau "TIMEOUT"
         self.quiz_feedback_timer = 0.0
 
-        self.question_timer = QUIZ_TIME_LIMIT
+        self.quiz_time_limit = QUIZ_TIME_LIMIT
+        self.max_mistakes = MAX_MISTAKES
+        self.question_timer = self.quiz_time_limit
         self.mistakes = 0
 
         # Timer jeda singkat setelah blok mendarat & teks feedback skor melayang
@@ -177,8 +179,13 @@ class TantanganScene:
         placeholder.blit(label, label.get_rect(center=(target_width // 2, 60)))
         return placeholder
 
-    #<summary> Mengatur ulang seluruh elemen Scene Graph, timer, dan kesalahan saat sesi Tantangan dimulai
-    def reset(self, state: GameState):
+    #<summary> Mengatur ulang seluruh elemen Scene Graph, timer, dan kesalahan sesuai pengaturan saat sesi dimulai
+    def reset(
+        self,
+        state: GameState,
+        quiz_time_limit: float | None = None,
+        max_mistakes: int | None = None,
+    ):
         state.reset()
         self.tower.reset()
         self.camera.reset()
@@ -190,6 +197,11 @@ class TantanganScene:
             self.world_root.remove_child(self.falling_block)
             self.falling_block = None
 
+        if quiz_time_limit is not None:
+            self.quiz_time_limit = float(max(1, int(quiz_time_limit)))
+        if max_mistakes is not None:
+            self.max_mistakes = max(1, int(max_mistakes))
+
         self.mistakes = 0
         self.quiz_manager = QuizManager()
         self._prepare_next_quiz(state)
@@ -197,13 +209,13 @@ class TantanganScene:
         self.feedback_banner_timer = 0.0
         self.swing_hint_dismissed = False
 
-    #<summary> Menyiapkan soal kuis baru dan mereset timer 30 detik
+    #<summary> Menyiapkan soal kuis baru dan mereset timer sesuai durasi pengaturan
     def _prepare_next_quiz(self, state: GameState):
         self.current_question = self.quiz_manager.next_question()
         self.selected_option = None
         self.quiz_feedback_state = None
         self.quiz_feedback_timer = 0.0
-        self.question_timer = QUIZ_TIME_LIMIT
+        self.question_timer = self.quiz_time_limit
         state.phase = "QUIZ"
 
     #<summary> Memasang objek badak sesuai hasil kuis ke capit crane dan masuk ke fase SWING
@@ -287,7 +299,7 @@ class TantanganScene:
         elif event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_r):
             self.reset(state)
 
-    #<summary> Memperbarui Scene Graph, timer 30 detik kuis, batas kesalahan 3/3, dan kamera tiap frame
+    #<summary> Memperbarui Scene Graph, timer kuis, batas kesalahan, dan kamera tiap frame
     def update(self, dt: float, state: GameState):
         self.world_root.update(dt)
 
@@ -306,7 +318,7 @@ class TantanganScene:
                 if self.quiz_feedback_timer <= 0.0:
                     if self.quiz_feedback_state == "CORRECT":
                         self._spawn_rhino_on_crane(self.current_question.rhino_id, state)
-                    elif self.mistakes >= MAX_MISTAKES:
+                    elif self.mistakes >= self.max_mistakes:
                         state.trigger_game_over()
                     else:
                         self._prepare_next_quiz(state)
@@ -405,7 +417,7 @@ class TantanganScene:
         if state.phase == "GAME_OVER":
             self._draw_gameover_overlay(screen, state)
 
-    #<summary> Menggambar HUD atas: btn_back, status Waktu & Kesalahan 0/3, dan score_board
+    #<summary> Menggambar HUD atas: btn_back, status Waktu & Kesalahan, dan score_board
     def _draw_hud(self, screen: pygame.Surface, state: GameState, mouse_pos: tuple[int, int]):
         back_pos = self.btn_menu_hud.topleft
         if self.btn_menu_hud.collidepoint(mouse_pos):
@@ -415,11 +427,15 @@ class TantanganScene:
         screen.blit(self.ui_sprites["status_box"], self.status_box_rect)
 
         timer_color = (205, 42, 62) if self.question_timer <= 5.0 else (56, 24, 74)
-        mistake_color = (205, 42, 62) if self.mistakes >= 2 else (89, 41, 115)
+        mistake_color = (
+            (205, 42, 62)
+            if (self.mistakes > 0 and self.mistakes >= self.max_mistakes - 1)
+            else (89, 41, 115)
+        )
 
         timer_surf = self.font_hud.render(f"WAKTU: {self.question_timer:04.1f}s", True, timer_color)
         mistake_surf = self.font_hud.render(
-            f"SALAH: {self.mistakes}/{MAX_MISTAKES}", True, mistake_color
+            f"SALAH: {self.mistakes}/{self.max_mistakes}", True, mistake_color
         )
 
         screen.blit(
@@ -432,7 +448,8 @@ class TantanganScene:
         )
 
         bar_max_w = self.status_box_rect.width - 24
-        bar_w = int(bar_max_w * (self.question_timer / QUIZ_TIME_LIMIT))
+        ratio = min(1.0, self.question_timer / max(1.0, self.quiz_time_limit))
+        bar_w = int(bar_max_w * ratio)
         if bar_w > 0:
             bar_surf = pygame.Surface((bar_w, 5))
             bar_surf.fill((225, 55, 75) if self.question_timer <= 5.0 else (245, 40, 195))
@@ -493,7 +510,7 @@ class TantanganScene:
         screen.blit(self.ui_sprites["quiz_bg"], self.quiz_bg_rect)
 
         if self.quiz_feedback_state == "TIMEOUT":
-            header_text = f"WAKTU HABIS! SALAH ({self.mistakes}/{MAX_MISTAKES})"
+            header_text = f"WAKTU HABIS! SALAH ({self.mistakes}/{self.max_mistakes})"
             header_color = (255, 110, 110)
         else:
             header_text = f"KUIS TANTANGAN: {rhino_name.upper()}"
@@ -527,8 +544,11 @@ class TantanganScene:
             overlay_color = None
             if self.selected_option == key and self.quiz_feedback_state == "CORRECT":
                 overlay_color = (55, 200, 90, 95)
-            elif self.selected_option == key and self.quiz_feedback_state == "WRONG":
-                overlay_color = (230, 60, 60, 95)
+            elif self.quiz_feedback_state == "WRONG":
+                if self.selected_option == key:
+                    overlay_color = (230, 60, 60, 95)
+                elif key == q.answer:
+                    overlay_color = (55, 200, 90, 95)
             elif self.quiz_feedback_state == "TIMEOUT":
                 overlay_color = (230, 60, 60, 55)
             elif hovered:
@@ -581,7 +601,7 @@ class TantanganScene:
             f"Skor Terbaik Tantangan: {state.tantangan_high_score}", True, (89, 41, 115)
         )
         info3 = self.font_hud.render(
-            f"Kesalahan: {self.mistakes}/{MAX_MISTAKES}  |  Badak: {state.stacked_count}",
+            f"Kesalahan: {self.mistakes}/{self.max_mistakes}  |  Badak: {state.stacked_count}",
             True,
             (89, 41, 115),
         )
