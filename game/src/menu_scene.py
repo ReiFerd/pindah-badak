@@ -399,7 +399,7 @@ class MenuScene:
         # Daftar bagian informasi utama
         sections = [
             (
-                "Tim Pengembang - Kelompok 3",
+                "Tim Pengembang - Kelompok 3 Grafika Komputer",
                 [
                     "Reihansyah",
                     "Agustio",
@@ -408,30 +408,37 @@ class MenuScene:
                 222,
             ),
             (
+                "Dosen Pengampu Mata Kuliah",
+                [
+                    "Gama Wisnu Fajarianto S.Kom., M.Kom.",
+                ],
+                306,
+            ),
+            (
                 "Musik Latar",
                 ["Musik Latar Oleh Reihansyah"],
-                318,
+                352,
             ),
             (
                 "Sumber Data Kuis",
                 [
                     "COMBINE Database, AnAge (HAGR), & animal-fun-facts",
                 ],
-                372,
+                395,
             ),
             (
                 "Sumber Gambar Badak",
                 [
                     "Wikimedia Commons, KSDAE Kemenhut, & YABI",
                 ],
-                426,
+                445,
             ),
             (
                 "Teknologi",
                 [
                     "Python  |  pygame-ce  |  PyCairo  |  Pygbag",
                 ],
-                480,
+                490,
             ),
         ]
 
